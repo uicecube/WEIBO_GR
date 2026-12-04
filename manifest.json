@@ -1,8 +1,8 @@
 {
-  "version": "2026-12-04.6",
+  "version": "2026-12-04.7",
   "files": {
-    "scripts/weibo_cloud_scripts.zip": "857065d8b2c7e2c9f12598776a316e409d2466b8b223b0b719149411028a7c94",
-    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "d3f2a2f4502b6405750b9d262b14b71a42e0434dfdb15472bb0ee268ba5df240",
+    "scripts/weibo_cloud_scripts.zip": "50f461b0f37af809a81a9d608b244e49e9b954750716cb285eefb387d9349257",
+    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "a5861c21f6e43ce51d05c2b911c2718d16b6ef9cbc08cb28060d01c8cbf32214",
     "prompts/云端任务_超话发帖_详细提示词_通用版.txt": "064a2425b3508bf900b70bcf1f0af72c6c01bb2aebe5ba591ef45764cc05821c",
     "prompts/云端任务_超话签到_详细提示词_通用版.txt": "1cd87df0d38a581057e6a3997b464e04afb0b407f05d0e369a4c05ab0fc91c6e",
     "prompts/云端任务_超话评论_详细提示词_通用版.txt": "dc2c540f447d453ad0b9a058b697dd6e2285b8f88ddac48e46f295597f663b13",

@@ -147,8 +147,8 @@ PY
 
 【每条命令怎么写】
   cd weibo_scripts
-  # 今日全部：不传 --round（脚本内部按一轮→二轮→三轮升序做）
-  python gailou_task.py --account "<账号名>" --state "<STATE_PATH>" --home "https://weibo.com/u/5251394119" --reply-count 10 --interval 10 --out-dir "<账号名>_<轮次标识>_output" [--round <轮次>] [--wait-before 150]
+  # 今日全部：不传 --round（脚本内部按一轮→二轮→三轮升序做）；--home 是本次任务的目标主页，原样照抄不要改
+  python gailou_task.py --account "<账号名>" --state "<STATE_PATH>" --home "https://weibo.com/u/9150292317" --reply-count 10 --interval 10 --out-dir "<账号名>_<轮次标识>_output" [--round <轮次>] [--wait-before 150]
 - `--round`：今日模式**不传**；指定轮次模式传 `三轮` / `第3轮` / `4` 之一。
 - `--wait-before 150`：仅「单账号 + 指定多轮」拆成多条命令时，第 2 次及以后的命令加；多账号一律不加。跨命令等待、抢锁前执行、不占锁。
 - `--inter-round-wait`：不用传，脚本默认 150 秒自动生效——「单账号 + 今日任务」一条命令内做完多轮时，相邻两轮之间自动等 2.5 分钟（命令内等待）。只有用户明确要求调整间隔时才显式传 `--inter-round-wait N`。
