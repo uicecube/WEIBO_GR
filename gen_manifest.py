@@ -56,7 +56,7 @@ def main():
         "files": files,
     }
     out = os.path.join(root, "manifest.json")
-    with open(out, "w", encoding="utf-8") as fh:
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(mf, fh, ensure_ascii=False, indent=2)
         fh.write("\n")
     print("manifest.json 已生成：%d 个文件，version=%s" % (len(files), args.version))
