@@ -63,7 +63,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（13 条必须全部命中，缺一即停）：
+3) 校验（14 条必须全部命中，缺一即停）：
   grep -q "topic-comment-cloud-v1" weibo_scripts/topic_comment_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/topic_comment_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/topic_comment_task.py
@@ -77,6 +77,7 @@
   grep -q "send-check-streak-halt-v1" weibo_scripts/topic_comment_task.py
   grep -q "state-refresh-v1" weibo_scripts/topic_comment_task.py
   grep -q "login-wall-uid-v1" weibo_scripts/topic_comment_task.py
+  grep -q "card-key-locate-v1" weibo_scripts/topic_comment_task.py
 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: topic-comment-cloud-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 三行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
@@ -169,7 +170,7 @@ PY
   该命令会打印 RESULT_JSON，`shot_count` 为参与拼图的张数、`grid` 为拼图路径、`grid_upload` 为上传结果。
 - 拼图/上传失败不影响任务成败（只记入 warnings），照实汇报即可。
 脚本会额外打印 `RESULT_FILE: <out-dir>/result.json`，并把同一份结果写入该文件；若 stdout 里的 RESULT_JSON 因中断/编码问题缺失，直接读该文件即可，**不要手工重建结果**。
-脚本输出里应有 `SCRIPT_FIX: retry-accounting+surrogate-safe-v1`、`SCRIPT_FEATURE: grid9-v1`、`SCRIPT_FEATURE: grid4x2-v1`、`SCRIPT_FEATURE: crop-frame-v1`、`SCRIPT_FEATURE: grid-archive-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: like-before-comment-v1`、`SCRIPT_FEATURE: like-stall-rate-limit-v1` 八行，据此确认跑的是带 4×2 拼图 + 裁切取景 + 自动归档 + 限流熔断 + 评论前点赞（截图含点赞数1）的版本（SCRIPT_VERSION 仍为 topic-comment-cloud-v1，触发词里的 grep 校验不变）。
+脚本输出里应有 `SCRIPT_FIX: retry-accounting+surrogate-safe-v1`、`SCRIPT_FEATURE: grid9-v1`、`SCRIPT_FEATURE: grid4x2-v1`、`SCRIPT_FEATURE: crop-frame-v1`、`SCRIPT_FEATURE: grid-archive-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: like-before-comment-v1`、`SCRIPT_FEATURE: like-stall-rate-limit-v1`、`SCRIPT_FEATURE: card-key-locate-v1` 九行，据此确认跑的是带 4×2 拼图 + 裁切取景 + 自动归档 + 限流熔断 + 评论前点赞（截图含点赞数1）+ 按 base62 mid 定位卡片（防最新发帖流插入导致下标漂移误判）的版本（SCRIPT_VERSION 仍为 topic-comment-cloud-v1，触发词里的 grep 校验不变）。
 若出现空白页/找不到 0 评论微博，脚本会自行重试有限轮次并记入 retries，不要自己反复重跑命令补发。
 
 ■ 步骤 4：汇总表格返回
