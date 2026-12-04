@@ -63,7 +63,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（15 条必须全部命中，缺一即停）：
+3) 校验（16 条必须全部命中，缺一即停）：
   grep -q "topic-comment-cloud-v1" weibo_scripts/topic_comment_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/topic_comment_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/topic_comment_task.py
@@ -79,6 +79,7 @@
   grep -q "login-wall-uid-v1" weibo_scripts/topic_comment_task.py
   grep -q "card-key-locate-v1" weibo_scripts/topic_comment_task.py
   grep -q "like-stall-switch-v1" weibo_scripts/topic_comment_task.py
+  grep -q "like-offscreen-guard-v1" weibo_scripts/topic_comment_task.py
 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: topic-comment-cloud-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 三行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
@@ -133,7 +134,7 @@ PY
   cd weibo_scripts
   python topic_comment_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --topic
   # --state-node-id 取 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --count 8 --out-dir "<账号名>_output"
-脚本会自动（每轮）：重新打开目标超话 → 主 tab「最新」→ 子 tab「最新发帖」→ 找**评论数为 0** 且本次未评论过的微博 → **先点赞（只处理原本 0 赞的微博，点赞后点赞数为 1；原本已有赞数的微博直接跳过，不点赞也不评论）**。点赞后点赞数若未变成 1，**同一条微博最多点击 3 次（首次 + 2 次重试）**；仍不变成 1 时**不立即熔断**：把该条标记掉、换下一条符合规则（0 评论且原本 0 赞）的微博再试，**连续 3 条不同微博都无效才判定该账号被静默限流并结束其全部任务**（`like-stall-switch-v1`，成功发出一条即把换条计数清零）。注意：页面若出现验证码/「操作频繁/稍后再试」，任何阶段都立即熔断，**换条重试绝不绕过这一铁律**。这类静默限流页面**不会**弹验证码，不要再因为单条点赞没生效就判限流。 → 点开评论框 → 从内置金山文档文案池随机取一条评论 → 发送 → 等页面自己刷新 → **按内容裁切截图**（只含原微博部分内容 + 点赞数1 + 评论数1 + 评论框 + 我的评论与时间）→ 下一轮。共 8 次，已评论过的微博评论数变成 1 会被自动排除，因此 8 次必然是 8 条不同的微博。
+脚本会自动（每轮）：重新打开目标超话 → 主 tab「最新」→ 子 tab「最新发帖」→ 找**评论数为 0** 且本次未评论过的微博 → **先点赞（只处理原本 0 赞的微博，点赞后点赞数为 1；原本已有赞数的微博直接跳过，不点赞也不评论）**。点赞后点赞数若未变成 1，**同一条微博最多点击 3 次（首次 + 2 次重试）**；仍不变成 1 时**不立即熔断**：把该条标记掉、换下一条符合规则（0 评论且原本 0 赞）的微博再试，**连续 3 条不同微博都无效才判定该账号被静默限流并结束其全部任务**（`like-stall-switch-v1`，成功发出一条即把换条计数清零）。注意：页面若出现验证码/「操作频繁/稍后再试」，任何阶段都立即熔断，**换条重试绝不绕过这一铁律**。这类静默限流页面**不会**弹验证码，不要再因为单条点赞没生效就判限流。**卡片被虚拟列表回收或挪出视口时直接换条**（`like-offscreen-guard-v1`）：`found:false` 或 `likeY` 绝对值超过约 2~4 个视口高度（云端曾出现 likeY=-11925、vh=760），说明按钮文本不可信，**一次也不点、不点击重试、不计入换条计数**；每轮 `goto` 后显式回到页面顶部再切 tab，避免滚动位置被浏览器恢复。 → 点开评论框 → 从内置金山文档文案池随机取一条评论 → 发送 → 等页面自己刷新 → **按内容裁切截图**（只含原微博部分内容 + 点赞数1 + 评论数1 + 评论框 + 我的评论与时间）→ 下一轮。共 8 次，已评论过的微博评论数变成 1 会被自动排除，因此 8 次必然是 8 条不同的微博。
 文案池 5 条，8 次允许文案重复（脚本会避免与上一条相同）；用户的硬要求是「每次评论不同的微博」，不是文案互不相同。
 
 【截图口径 · 用户明确要求，务必按此理解】
@@ -171,7 +172,7 @@ PY
   该命令会打印 RESULT_JSON，`shot_count` 为参与拼图的张数、`grid` 为拼图路径、`grid_upload` 为上传结果。
 - 拼图/上传失败不影响任务成败（只记入 warnings），照实汇报即可。
 脚本会额外打印 `RESULT_FILE: <out-dir>/result.json`，并把同一份结果写入该文件；若 stdout 里的 RESULT_JSON 因中断/编码问题缺失，直接读该文件即可，**不要手工重建结果**。
-脚本输出里应有 `SCRIPT_FIX: retry-accounting+surrogate-safe-v1`、`SCRIPT_FEATURE: grid9-v1`、`SCRIPT_FEATURE: grid4x2-v1`、`SCRIPT_FEATURE: crop-frame-v1`、`SCRIPT_FEATURE: grid-archive-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: like-before-comment-v1`、`SCRIPT_FEATURE: like-stall-rate-limit-v1`、`SCRIPT_FEATURE: card-key-locate-v1`、`SCRIPT_FEATURE: like-stall-switch-v1` 十行，据此确认跑的是带 4×2 拼图 + 裁切取景 + 自动归档 + 限流熔断 + 评论前点赞（截图含点赞数1）+ 按 base62 mid 定位卡片（防最新发帖流插入导致下标漂移误判）+ 点赞无效换条重试三轮的版本（SCRIPT_VERSION 仍为 topic-comment-cloud-v1，触发词里的 grep 校验不变）。
+脚本输出里应有 `SCRIPT_FIX: retry-accounting+surrogate-safe-v1`、`SCRIPT_FEATURE: grid9-v1`、`SCRIPT_FEATURE: grid4x2-v1`、`SCRIPT_FEATURE: crop-frame-v1`、`SCRIPT_FEATURE: grid-archive-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: like-before-comment-v1`、`SCRIPT_FEATURE: like-stall-rate-limit-v1`、`SCRIPT_FEATURE: card-key-locate-v1`、`SCRIPT_FEATURE: like-stall-switch-v1`、`SCRIPT_FEATURE: like-offscreen-guard-v1` 十一行，据此确认跑的是带 4×2 拼图 + 裁切取景 + 自动归档 + 限流熔断 + 评论前点赞（截图含点赞数1）+ 按 base62 mid 定位卡片（防最新发帖流插入导致下标漂移误判）+ 点赞无效换条重试三轮 + 卡片移出视口早判换条的版本（SCRIPT_VERSION 仍为 topic-comment-cloud-v1，触发词里的 grep 校验不变）。
 若出现空白页/找不到 0 评论微博，脚本会自行重试有限轮次并记入 retries，不要自己反复重跑命令补发。
 
 ■ 步骤 4：汇总表格返回
