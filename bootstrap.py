@@ -15,8 +15,9 @@
 同一次任务里不同尝试可能给出不同错误码。故：
   - sha 来源两个：GitHub API（JSON）→ github.com 的 commits/main.atom（非 API、
     不同主机路径，API 被打断时仍可用）；
-  - 文件来源两个：raw.githubusercontent.com/<sha>/ → cdn.jsdelivr.net/gh/<repo>@<sha>/，
-    两者对同一 sha 路径返回逐字节一致的内容，最终仍由 manifest 的 sha256 兜底；
+  - 文件来源三个：raw.githubusercontent.com/<sha>/ → cdn.jsdelivr.net/gh/<repo>@<sha>/
+    → api.github.com/.../contents/<path>?ref=<sha>（与入口同通道，Accept: raw 直出原文）；
+    三者对同一 sha 路径返回逐字节一致的内容，最终仍由 manifest 的 sha256 兜底；
   - 每个来源轮次之间退避；全部来源、全部轮次都失败才 BOOTSTRAP_FAIL。
 
 用法：python bootstrap.py
@@ -38,6 +39,7 @@ API_COMMIT = "https://api.github.com/repos/uicecube/WEIBO_GR/commits/main"
 ATOM_COMMIT = "https://github.com/uicecube/WEIBO_GR/commits/main.atom"
 RAW_BASE = "https://raw.githubusercontent.com/uicecube/WEIBO_GR"
 MIRROR_BASE = "https://cdn.jsdelivr.net/gh/uicecube/WEIBO_GR@"
+API_CONTENTS = "https://api.github.com/repos/uicecube/WEIBO_GR/contents"
 FEATURE = "github-bootstrap-v3"
 TIMEOUT = 25
 RETRY = 3
@@ -57,9 +59,13 @@ def emit(tag, msg):
 
 def _get(url):
     """单次匿名 GET；带大小上限。url 必须已编码完全。"""
+    # contents 端点必须带 raw Accept 才直接返回文件原文（否则是 base64 JSON）。
+    accept = ("application/vnd.github.raw"
+              if "api.github.com" in url and "/contents/" in url
+              else "application/vnd.github+json")
     req = urllib.request.Request(url, headers={
         "User-Agent": "weibo-gr-bootstrap/3.0",
-        "Accept": "application/vnd.github+json",
+        "Accept": accept,
     })
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         data = resp.read(MAX_BYTES + 1)
@@ -138,9 +144,15 @@ def mirror_url(sha, path):
     return "%s%s/%s" % (MIRROR_BASE, sha, encoded)
 
 
+def api_url(sha, path):
+    """GitHub contents API 不可变 sha 路径；逐段编码，Accept: raw 直出原文。"""
+    encoded = "/".join(urllib.parse.quote(seg, safe="") for seg in path.strip("/").split("/"))
+    return "%s/%s?ref=%s" % (API_CONTENTS, encoded, sha)
+
+
 def fetch_pinned(sha, path):
-    """按 sha 拉受管文件：raw 为主，jsDelivr 为备。"""
-    return fetch(raw_url(sha, path), [mirror_url(sha, path)])
+    """按 sha 拉受管文件：raw 为主，jsDelivr 与 GitHub API 为备。"""
+    return fetch(raw_url(sha, path), [mirror_url(sha, path), api_url(sha, path)])
 
 
 def sha256(data):
