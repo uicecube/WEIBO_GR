@@ -62,7 +62,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（10 条必须全部命中，缺一即停）：
+3) 校验（13 条必须全部命中，缺一即停）：
   grep -q "topic-comment-cloud-v1" weibo_scripts/topic_comment_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/topic_comment_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/topic_comment_task.py
@@ -74,6 +74,8 @@
   grep -q "grid-archive-v1" weibo_scripts/topic_comment_task.py
   grep -q "rate-limit-halt-account-v1" weibo_scripts/topic_comment_task.py
   grep -q "send-check-streak-halt-v1" weibo_scripts/topic_comment_task.py
+  grep -q "state-refresh-v1" weibo_scripts/topic_comment_task.py
+  grep -q "login-wall-uid-v1" weibo_scripts/topic_comment_task.py
 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: topic-comment-cloud-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 三行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
@@ -93,7 +95,15 @@ PY
 ■ 步骤 2：对每个账号，取登录态
 用脚本包自带的 fetch_state.py（内部调用 space_api.py 与 get_download_link.py；它会自动定位 library 目录，找不到时先设 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑）：
   python weibo_scripts/fetch_state.py --name "<账号名>" --out-dir weibo_scripts/states
-读取输出 STATE_JSON 里的 path 作为 STATE_PATH（文件名保持 <账号名>.json）。全程无需写任何本机 C:/、D:/ 路径。
+读取输出 STATE_JSON 里的 path 作为 STATE_PATH（文件名保持 <账号名>.json）、`node_id` 作为 `<STATE_NODE_ID>`（任务命令用 `--state-node-id` 传入，否则只刷新本机、资料库不回写，下次仍拿到旧登录态）。
+
+【登录态自动回写（state-refresh-v1，2026-12-04）】脚本在「登录确认有效」之后，会立刻把服务端这次新签发的 cookie 回写本地登录态文件，并**原位覆盖**资料库 `weibo/ID` 的同名文件（同一 nodeId、不改名、不新建副本）。
+- 为什么需要：`SUB` 的 expires 虽写一年，但服务端按 SUB **内部签发时间**做续期窗口（实测约 7 天）；旧令牌每次被使用都会被换发一个新的。不回写则新令牌当场丢弃、旧令牌宽限期耗尽即登录墙——这就是「连续每天跑，第 7 天突然失效」的成因。
+- 所以 `--state-node-id` **必传**；漏传只刷新本机、资料库仍是旧令牌，下次照样失效（`state_refresh.error` 会写明）。
+- 回写失败（资料库超时等）只记 `warnings`，**不影响任务成败，不要因此重跑任务**。
+- RESULT_JSON 的 `state_refresh` 可自证：`ok` / `uploaded` / `sub_days` / `rotated`。`rotated=false` 表示本次服务端没换发（正常，说明已在用新鲜令牌）。
+- 回写救不了「已被服务端吊销」的登录态：一旦报 `LOGIN_STATE_INVALID`，按提示走扫码重登（`login_refresh.py`），不要反复重跑。
+全程无需写任何本机 C:/、D:/ 路径。
 登录态目录 nodeId：{{ID_FOLDER_NODE_ID}}（安装时写入；脚本通常按名称动态查找，失败时可用此 ID 直接取链接）：
 若名单里某账号找不到同名登录态，如实记为失败并跳过该账号，继续下一个，不中断整体任务。
 
@@ -118,7 +128,8 @@ PY
 
 对每个账号，按顺序逐个执行（一次一条，等它跑完再下一条）：
   cd weibo_scripts
-  python topic_comment_task.py --account "<账号名>" --state "<STATE_PATH>" --topic "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --count 8 --out-dir "<账号名>_output"
+  python topic_comment_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --topic
+  # --state-node-id 取 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --count 8 --out-dir "<账号名>_output"
 脚本会自动（每轮）：重新打开目标超话 → 主 tab「最新」→ 子 tab「最新发帖」→ 找**评论数为 0** 且本次未评论过的微博 → **先点赞（只处理原本 0 赞的微博，点赞后点赞数为 1；原本已有赞数的微博直接跳过，不点赞也不评论）**。点赞后点赞数若未变成 1，视为微博静默限流：**同一条微博最多点击 3 次（首次 + 2 次重试）**，仍不变成 1 立即判定该账号被限流并结束其全部任务，不再换微博反复尝试（旧版外层循环最多会跑 30 多次，已废弃）。这类限流页面**不会**弹出验证码或「操作频繁」，但点赞不生效即按同类限流处理，不绕过、不连续重跑。 → 点开评论框 → 从内置金山文档文案池随机取一条评论 → 发送 → 等页面自己刷新 → **按内容裁切截图**（只含原微博部分内容 + 点赞数1 + 评论数1 + 评论框 + 我的评论与时间）→ 下一轮。共 8 次，已评论过的微博评论数变成 1 会被自动排除，因此 8 次必然是 8 条不同的微博。
 文案池 5 条，8 次允许文案重复（脚本会避免与上一条相同）；用户的硬要求是「每次评论不同的微博」，不是文案互不相同。
 

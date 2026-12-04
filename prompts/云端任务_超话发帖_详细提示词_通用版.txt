@@ -60,13 +60,15 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（6 条必须全部命中，缺一即停）：
+3) 校验（8 条必须全部命中，缺一即停）：
   grep -q "post-task-v9" weibo_scripts/post_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/post_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/post_task.py
   grep -q "ignore_https_errors" weibo_scripts/browser_agent.py
   grep -q "cloud-linux-fix-20261126" weibo_scripts/post_task.py
   grep -q "rate-limit-halt-account-v1" weibo_scripts/post_task.py
+  grep -q "state-refresh-v1" weibo_scripts/post_task.py
+  grep -q "login-wall-uid-v1" weibo_scripts/post_task.py
 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: post-task-v9`、`SCRIPT_FEATURE: rate-limit-halt-account-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 三行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
@@ -86,6 +88,15 @@ PY
 ■ 步骤 2：对每个账号，取登录态
 用脚本包自带的 fetch_state.py（内部调用 space_api.py 与 get_download_link.py；它会自动定位 library 目录，找不到时先设 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑）：
   python weibo_scripts/fetch_state.py --name "<账号名>" --out-dir weibo_scripts/states
+  → 输出的 STATE_JSON 里 `path` 是本地登录态路径、`node_id` 是它在资料库 weibo/ID 的 nodeId。**下一步任务命令必须把 node_id 用 `--state-node-id` 传进去**（`--state-node-id "<STATE_NODE_ID>"`）；不传则只刷新本机文件、资料库不回写，等于没做。
+
+【登录态自动回写（state-refresh-v1，2026-12-04）】脚本在「登录确认有效」之后，会立刻把服务端这次新签发的 cookie 回写本地登录态文件，并**原位覆盖**资料库 `weibo/ID` 的同名文件（同一 nodeId、不改名、不新建副本）。
+- 为什么需要：`SUB` 的 expires 虽写一年，但服务端按 SUB **内部签发时间**做续期窗口（实测约 7 天）；旧令牌每次被使用都会被换发一个新的。不回写则新令牌当场丢弃、旧令牌宽限期耗尽即登录墙——这就是「连续每天跑，第 7 天突然失效」的成因。
+- 所以 `--state-node-id` **必传**；漏传只刷新本机、资料库仍是旧令牌，下次照样失效（`state_refresh.error` 会写明）。
+- 回写失败（资料库超时等）只记 `warnings`，**不影响任务成败，不要因此重跑任务**。
+- RESULT_JSON 的 `state_refresh` 可自证：`ok` / `uploaded` / `sub_days` / `rotated`。`rotated=false` 表示本次服务端没换发（正常，说明已在用新鲜令牌）。
+- 回写救不了「已被服务端吊销」的登录态：一旦报 `LOGIN_STATE_INVALID`，按提示走扫码重登（`login_refresh.py`），不要反复重跑。
+
 读取输出 STATE_JSON 里的 path 作为 STATE_PATH（文件名保持 <账号名>.json）。全程无需写任何本机 C:/、D:/ 路径。
 登录态目录 nodeId：{{ID_FOLDER_NODE_ID}}（安装时写入；脚本通常按名称动态查找，失败时可用此 ID 直接取链接）：
 若名单里某账号找不到同名登录态，如实记为失败并跳过该账号，继续下一个，不中断整体任务。
@@ -110,7 +121,8 @@ PY
 
 对每个账号，按顺序逐个执行（一次一条，等它跑完再下一条）：
   cd weibo_scripts
-  python post_task.py --account "<账号名>" --state "<STATE_PATH>" --topic "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --post-count 5 --interval 20 --out-dir "<账号名>_output"
+  python post_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --topic
+  # --state-node-id 取上一步 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --post-count 5 --interval 20 --out-dir "<账号名>_output"
 脚本会自动：打开目标超话 → 打开发帖框 → 保留默认文案并在后面追加一条搜狗随机文案 → 取消"同步到微博"勾选 → 直接发送 → 重复 5 次（5 条文案互不相同），每条间隔 20 秒。
 脚本已内置：忽略 HTTPS 证书错误（沙箱证书链不全导致的 ERR_CERT_AUTHORITY_INVALID 空白页问题已解决）、每条 goto 后等待 3 秒、每次运行自动分配空闲端口（无端口残留冲突）。无需再手动改脚本或加证书参数。
 读取输出里的 RESULT_JSON。若仍出现空白页/找不到发帖入口，先如实记录错误，不要反复重试发送。

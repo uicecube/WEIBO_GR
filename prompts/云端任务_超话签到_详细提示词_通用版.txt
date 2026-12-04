@@ -61,13 +61,15 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（6 条必须全部命中，缺一即停）：
+3) 校验（8 条必须全部命中，缺一即停）：
   grep -q "sign-task-cloud-v1" weibo_scripts/sign_task.py
   grep -q "account-first-v1" weibo_scripts/sign_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/sign_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/sign_task.py
   grep -q "topic-links-v1" weibo_scripts/topic_links.py
   grep -q "ignore_https_errors" weibo_scripts/browser_agent.py
+  grep -q "state-refresh-v1" weibo_scripts/sign_task.py
+  grep -q "login-wall-uid-v1" weibo_scripts/sign_task.py
 【校验失败铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑。本版已内置云端 Linux 兼容修复。正常输出会有 `SCRIPT_BUILD: sign-task-cloud-v1`、`SCRIPT_FEATURE: account-first-v1`、`SCRIPT_FEATURE: captcha-rate-limit-v1` 三行自证。
 
 4) 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。若确有上次遗留 agent 进程要清理，不要用 `pkill -f browser_agent`（会误杀当前 shell），按 /proc 精确匹配清理。
@@ -76,7 +78,15 @@
 
 2a) 登录态（每账号一次）：用脚本包自带 fetch_state.py（自动定位 library，找不到时先 `export WEIBO_LIBRARY_SKILL="$LIB"`）：
   python weibo_scripts/fetch_state.py --name "<账号名>" --out-dir weibo_scripts/states
-读 STATE_JSON 的 path 作为 STATE_PATH。某账号找不到同名登录态，如实记为失败并跳过该账号，继续下一个。
+读 STATE_JSON 的 path 作为 STATE_PATH、`node_id` 作为 `<STATE_NODE_ID>`（任务命令用 `--state-node-id` 传入，否则只刷新本机、资料库不回写，下次仍拿到旧登录态）。某账号找不到同名登录态
+
+【登录态自动回写（state-refresh-v1，2026-12-04）】脚本在「登录确认有效」之后，会立刻把服务端这次新签发的 cookie 回写本地登录态文件，并**原位覆盖**资料库 `weibo/ID` 的同名文件（同一 nodeId、不改名、不新建副本）。
+- 为什么需要：`SUB` 的 expires 虽写一年，但服务端按 SUB **内部签发时间**做续期窗口（实测约 7 天）；旧令牌每次被使用都会被换发一个新的。不回写则新令牌当场丢弃、旧令牌宽限期耗尽即登录墙——这就是「连续每天跑，第 7 天突然失效」的成因。
+- 所以 `--state-node-id` **必传**；漏传只刷新本机、资料库仍是旧令牌，下次照样失效（`state_refresh.error` 会写明）。
+- 回写失败（资料库超时等）只记 `warnings`，**不影响任务成败，不要因此重跑任务**。
+- RESULT_JSON 的 `state_refresh` 可自证：`ok` / `uploaded` / `sub_days` / `rotated`。`rotated=false` 表示本次服务端没换发（正常，说明已在用新鲜令牌）。
+- 回写救不了「已被服务端吊销」的登录态：一旦报 `LOGIN_STATE_INVALID`，按提示走扫码重登（`login_refresh.py`），不要反复重跑。
+，如实记为失败并跳过该账号，继续下一个。
 
 2b) 超话链接（每超话一次）：用脚本包自带 topic_links.py 查资料库 weibo/超话链接表.json：
   python weibo_scripts/topic_links.py --list
@@ -104,7 +114,8 @@
 
 对每个账号按顺序逐个执行（一次一条，等 RESULT_JSON 打印后再下一条）：
   cd weibo_scripts
-  python sign_task.py --account "<账号名>" --state "<STATE_PATH>" --topics '[{"name":"目标超话","url":"<查到的链接>"},{"name":"XX超话","url":"<查到的链接>"}]'
+  python sign_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --topics
+  # --state-node-id 取 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） '[{"name":"目标超话","url":"<查到的链接>"},{"name":"XX超话","url":"<查到的链接>"}]'
 脚本自动：加载登录态 → 逐超话打开页面 → 已签到则不点 / 未签到则点击并复核 → 命中限流则熔断该账号剩余超话。
 读取 RESULT_JSON 的 items 数组汇总。遇到空白页/找不到签到按钮，如实记录，不反复重试点击。
 
