@@ -53,8 +53,6 @@ def main():
 
     mf = {
         "version": args.version,
-        "feature": "github-bootstrap-v1",
-        "raw": "https://raw.githubusercontent.com/uicecube/WEIBO_GR/main",
         "files": files,
     }
     out = os.path.join(root, "manifest.json")

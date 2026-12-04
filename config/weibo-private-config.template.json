@@ -4,29 +4,11 @@
   "space_id": "",
   "id_folder_node_id": "",
   "results_root_node_id": "",
-  "text_folder_node_id": "",
-  "skills_folder_node_id": "",
-  "daily_text_node_id": "",
   "daily_kind_file": "",
   "post_texts_file": "",
   "gailou_texts_file": "",
   "comment_texts_file": "",
   "topic_url": "",
   "home_url": "",
-  "_note_targets": "topic_url / home_url 留空时使用脚本内置的固定场景默认超话链接与盖楼主页 UID；只有想改用其它目标时才填写。",
-  "account_examples": ["账号1", "账号2"],
-  "test_account": "账号1",
-  "cloud_nodes": {
-    "weibo_cloud_scripts.zip": "",
-    "云端任务_超话发帖_详细提示词.txt": "",
-    "云端任务_盖楼_详细提示词.txt": "",
-    "云端任务_超话评论_详细提示词.txt": "",
-    "云端任务_超话评论拼图_详细提示词.txt": "",
-    "云端任务_超话签到_详细提示词.txt": "",
-    "触发词_超话发帖.txt": "",
-    "触发词_盖楼.txt": "",
-    "触发词_超话评论.txt": "",
-    "触发词_超话评论拼图.txt": "",
-    "触发词_超话签到.txt": ""
-  }
+  "_note_targets": "topic_url / home_url 留空时使用脚本内置的固定场景默认超话链接与盖楼主页 UID；只有想改用其它目标时才填写。"
 }

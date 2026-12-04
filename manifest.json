@@ -1,19 +1,17 @@
 {
-  "version": "2026-12-04.4",
-  "feature": "github-bootstrap-v1",
-  "raw": "https://raw.githubusercontent.com/uicecube/WEIBO_GR/main",
+  "version": "2026-12-04.5",
   "files": {
     "scripts/weibo_cloud_scripts.zip": "41c54a1ddb45993cde8d126a6a3669ff4ea097519f464f5df587378142de372a",
-    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "05e1f14b23e6ada1245b4171ae9032592d34a5c726c018c40c8e0b9321369aef",
-    "prompts/云端任务_超话发帖_详细提示词_通用版.txt": "45268f3f7632715ea29100eff92c37115d58c85a9b3fab63ec7e45b2dbc66a15",
-    "prompts/云端任务_超话签到_详细提示词_通用版.txt": "4346b88c0d0f7fb72a945fff0138336a0e3c0be098f519f0a49da29dfaa9d52e",
-    "prompts/云端任务_超话评论_详细提示词_通用版.txt": "a532ec4c8ad69916de0a00f1ec4372a07d3317445bb35b349be6bfc1f4b752f2",
-    "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "9e30296533ae6036f8b3d85e54850a5d2db88fb8afcbb99928f2ed5f12375aec",
+    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "8b1a0d20882d3514f84fdc561bd1c252fb4229041ddf4b5e5d87d3fdf0eb4114",
+    "prompts/云端任务_超话发帖_详细提示词_通用版.txt": "884c140550232acab78db6ed49e2da698546805902e87e3ecda8a2289460645a",
+    "prompts/云端任务_超话签到_详细提示词_通用版.txt": "f97d80f801c866353dd3fb4ec8977d007f9fcc11787546d9166fbbb997f790a1",
+    "prompts/云端任务_超话评论_详细提示词_通用版.txt": "ad7d5b13bacc7ecb9a47761f9e3d939707d0a04f91e79abaea27a973fc087d41",
+    "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "516b393da1ed7162d8417ae33e24e36078e4251e09fe21bc08b2d722b9c0a1ef",
     "triggers/触发词_盖楼.txt": "7e5f68307553a5396c54d43aaa06e572bce0258d51844287dc7c63d0b599e41f",
     "triggers/触发词_超话发帖.txt": "b9d0778281ae01643bce21ebaa5f245dee6a461e26a0568e267cf7e456930d14",
     "triggers/触发词_超话签到.txt": "f00dc77d6c7cabd4a90a4b597cfbe276d417929c3eb05e000359ad3159d546f2",
     "triggers/触发词_超话评论.txt": "430e1a09d7cbba85710cbc0070dab8550ca2de08f0d3342b7f0a73e1a92812ba",
     "triggers/触发词_超话评论拼图.txt": "b3d70afe108a719401bc76775f7b85bf6db6b6dc225f0d2f30e7e6078dd2bdf5",
-    "config/weibo-private-config.template.json": "3e585645fd8d875aaf2fe8afb37a220850d9d43b0430b3b8300a08752257a714"
+    "config/weibo-private-config.template.json": "8389895dd8e7aabd2468dac137d14023aef9aa6e06ab4df2eb065af6459c5c07"
   }
 }

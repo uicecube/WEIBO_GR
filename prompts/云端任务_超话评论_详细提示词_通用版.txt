@@ -1,7 +1,6 @@
 【微博超话评论 · 云端任务详细提示词 · v5】
 
 ■ 前置 -3：安装期变量（部署器会替换成你自己的值；未替换时脚本会按名称动态查找）
-- `{{SCRIPT_PACKAGE_NODE_ID}}`：资料库 weibo/SKILL 里「weibo_cloud_scripts.zip」的节点 ID。
 - `{{ID_FOLDER_NODE_ID}}`：资料库 weibo/ID 文件夹节点 ID（登录态按账号名同名 .json 存放）。
 - `{{RESULT_FOLDER_NODE_ID}}`：资料库 weibo/结果图 文件夹节点 ID。
 - `{{TEXT_FOLDER_NODE_ID}}`：资料库 weibo/文案 文件夹节点 ID。
@@ -11,7 +10,7 @@
 - 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
 在云端沙箱依次执行以下步骤。所有失败都如实记录，不要编造，不要因为列表延迟重复发送评论。
 
-- 【github-bootstrap-v1】脚本包已改由 bootstrap 从 GitHub 拉取，下方 `{{SCRIPT_PACKAGE_NODE_ID}}` 占位已废弃、可忽略；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）继续按名称动态查找或由私有配置填写。
+- 【github-bootstrap-v1】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）按名称动态查找或由私有配置填写。
 
 ■ 前置 -1：提示词来源（github-bootstrap-v1，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
