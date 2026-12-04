@@ -1,0 +1,240 @@
+【微博盖楼 · 云端任务提示词】
+
+■ 前置 -3：安装期变量（部署器会替换成你自己的值；未替换时脚本会按名称动态查找）
+- `{{SCRIPT_PACKAGE_NODE_ID}}`：资料库 weibo/SKILL 里「weibo_cloud_scripts.zip」的节点 ID。
+- `{{ID_FOLDER_NODE_ID}}`：资料库 weibo/ID 文件夹节点 ID（登录态按账号名同名 .json 存放）。
+- `{{RESULT_FOLDER_NODE_ID}}`：资料库 weibo/结果图 文件夹节点 ID。
+- `{{TEXT_FOLDER_NODE_ID}}`：资料库 weibo/文案 文件夹节点 ID。
+- `{{DAILY_TEXT_NODE_ID}}`：资料库 weibo/文案/每日一善文案 文件节点 ID。
+- 脚本已内置固定场景的默认超话页面 URL 与盖楼主页 URL（分享者指定）；若使用者想改用其它目标，可在私有配置 topic_url / home_url 里覆盖，或命令行显式传 --topic / --home。
+- `{{TOPIC_NAME}}`：你的目标超话名称，仅用于说明文字。
+- 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
+在云端沙箱依次执行以下步骤。所有失败都如实记录，不要编造，不要因为列表延迟重复发送。
+
+- 【github-bootstrap-v1】脚本包已改由 bootstrap 从 GitHub 拉取，下方 `{{SCRIPT_PACKAGE_NODE_ID}}` 占位已废弃、可忽略；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）继续按名称动态查找或由私有配置填写。
+
+■ 前置 -1：提示词来源（github-bootstrap-v1，唯一权威源）
+- 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
+- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把五份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
+- 然后按任务类型读 `prompts/云端任务_<任务类型>_详细提示词_通用版.txt` 全文严格执行（盖楼 / 超话发帖 / 超话评论 / 超话签到 / 超话评论拼图）。本文件就是 bootstrap 落地的最新版，直接照做。
+- **bootstrap 失败即停**：没出现 `BOOTSTRAP_OK:`、sha256 不符、下载失败、目录不可写——任一情况立即停止并如实报告「bootstrap 拉取失败」，**禁止**读本地旧提示词 / 旧脚本，**禁止**到资料库 weibo/SKILL 找旧副本顶替，**禁止**凭记忆或猜测执行。
+- 资料库此时只承担数据面（登录态 json、结果图上传、文案、超话链接表），由脚本层 auth-proxy 网关读写，不受"提示词缺票据"影响，照常执行。
+
+■ 前置 -1.5：登录态失效处理（login-refresh-v1 + login-wall-signal-v1，用户明确要求）
+- **适用**：脚本报「登录态失效 / 登录墙 / 未登录（页面显示登录/注册）/ 未找到同名登录态文件」时（不是限流、不是其它失败）。
+- **★ 脚本硬信号（login-wall-signal-v1，最高优先，压倒简洁模式与"失败项统一问句"）**：新版脚本在打开主页后会硬检测登录墙，命中时打印 `LOGIN_STATE_INVALID:` 并在 `RESULT_JSON` 写 `"login_state_invalid": true`。**只要看到 `LOGIN_STATE_INVALID:` 或 `RESULT_JSON.login_state_invalid==true`，就【必须】立即进入下面的扫码询问流程，禁止把它当成"没找到盖楼微博"或普通失败项记进结果表，禁止用「以上失败项是否需要重新完成？」这类统一问句代替**。此时该账号**不算执行完毕**：先按本条发询问、等用户回复，用户答「是」则发二维码更新登录态（更新后不续跑任务），答「否」才把该账号按登录态失效记入结果表。即使因资料库不可用而回退到旧 skill.txt、看不到本条，也必须以脚本输出的 `LOGIN_STATE_INVALID:` 为准触发扫码流程。
+- **必须先问、不擅自重登**：检测到上述任一情况，立刻暂停该账号，向用户发一句询问：「账号 X 的登录态已失效，是否需要重新上传登录态文件？（回复『是』我会发二维码给你扫码，扫完自动覆盖更新，不重跑任务）」，然后**停下来等用户回复**。
+- **用户答『是』才执行（two-stage-qr-v1 两阶段，务必按此顺序，禁止一条命令空等扫码）**：
+  - **第①步 · 生成并展示二维码**：跑 `python weibo_scripts/login_refresh.py --account "<账号名>" --out-dir weibo_scripts/login_refresh_out --stage show`（脚本在统一脚本包内，与其余脚本一起下载）。此命令**会立即返回、不阻塞**。输出 `QRCODE_READY:` 里的 `image` 是二维码图绝对路径——**立即用 present_files（或其本地图片展示方式）把这张二维码图发给用户**，并说「请用手机微博扫码，扫完在手机上点确认，然后回我『扫好了』」。
+  - **★ 发完二维码必须立刻停下来、结束本轮回复，把对话交回给用户**：**绝对不要**在同一个回合里反复思考、空转、轮询、等待用户扫码——界面上只会显示你在"思考中"，用户根本看不到进度，也来不及扫码。发图 + 一句提示后就该轮到你停止输出、等待用户的下一句「扫好了」。这是用户明确要求的交互方式，优先级高于一切"把事情一次做完"的惯性。
+  - **第②步 · 用户确认后才检测上传**：用户回复「扫好了/扫完了」后，再跑 `python weibo_scripts/login_refresh.py --account "<账号名>" --out-dir weibo_scripts/login_refresh_out --stage finish`。脚本连回刚才的浏览器会话检测登录，成功后打印 `LOGIN_REFRESH_OK:`（含 `node_id`、`file_name`、`upload.ok`）；**只覆盖同名登录态文件、保持 nodeId 不变**，私有配置无需改动。
+  - **用户若迟迟不回**：不要自己反复重试 finish；等用户明确说扫好了再做。若报 `LOGIN_REFRESH_ERR:`（会话已失效，如环境清理了后台浏览器）或 `LOGIN_REFRESH_TIMEOUT:`（二维码过期/未确认）：**不上传、不重试、不绕过**，如实告诉用户原因，问是否重新生成二维码（从第①步 `--stage show` 重来）。
+  - **兼容**：旧的一条命令 `--stage all`（不加 --stage）仍可用（会阻塞等扫码），但**云端/界面交互场景一律用上面的两阶段**，避免"看不到二维码又一直等"。
+- **扫成功后的收尾**：只汇报一句「账号 X 的登录态已更新」，**不续跑刚才失败的任务、不补发任何内容**（用户已明确只要更新登录态）；随后按原任务口径继续处理其它未受影响的账号。该账号本次因登录态失效的失败项照原格式记入结果表。
+- **用户答『否』或延后**：跳过该账号、不生成二维码，按原流程继续其它账号。
+- **安全边界**：二维码登录是用户本人用手机微博扫码确认，脚本不绕过验证码/滑块；遇到滑块/安全验证仍按限流熔断铁律处理，不借扫码流程绕过。
+- **简洁模式例外**：登录态失效的询问、二维码展示（present_files）与「发完图即停下等用户回复」属于「与用户的过程交互」，不受「前置 -2 禁止输出过程/路径/present_files」限制，也不算违反简洁模式；但最终任务结果表仍严格按「前置 -2」的简洁格式输出。
+
+■ 前置 -2：结果输出格式（默认简洁模式 · 用户明确要求，优先于后文一切汇报格式）
+- **判定**：只有当触发句或当前对话里出现「开发者模式」四个字时，才按后文各步骤写的详细格式输出（含逐条明细、路径、日志字段、用 present_files 展示产物）。没提到=默认简洁模式。
+- 简洁模式的最终回复**只允许**下面四部分，顺序固定，其余一个字都不要多：
+  1. 一句话总结：`盖楼任务已完成。`；若整体没跑起来（缺登录态、登录墙、脚本启动失败等），改成 `盖楼任务未完成。`
+  2. 限流一句话：有账号被限流写 `触发限流的账号：<账号A>、<账号B>`；没有则写 `没有账号触发限流`。
+  3. 结果文件上传一句话 + 链接（看 `--collage` 汇总的 `COLLAGE_JSON.accounts[].upload`，**与评论成败无关**）：
+     - 全部上传成功写 `结果文件已上传：weibo/结果图/<YYYYMMDD>/盖楼`；有账号上传失败写 `结果文件上传失败：<账号A>、<账号B>`
+     - 紧接着每个账号一行链接，格式 `- <账号名>：<链接>`；链接取 `upload.url`，为空时取 `upload.folder_url`
+     - 该账号上传失败但本地图仍存在时，链接位置写 `未上传（<upload.error> 精简成一句）`；该账号 0 张成功截图时写 `无成功截图，无文件`
+     - 若整个 `--collage` 没跑（任务中止），此条写 `结果文件未生成，未上传`
+  4. 一张表格，表头固定为 `| 账号名 | 是否成功 | 成功条数 | 失败条数 | 失败原因 |`，一条「账号 × 轮次」占一行，账号名列写「账号·轮次」（如「账号1·三轮」）：
+     - 是否成功：该条 `gailou_success==true` 且 `errors` 为空 → 是；否则 否
+     - 成功条数：`success_count`；失败条数：`targets_found - success_count`（跳过项不算失败，结果为 0 就写 0）
+     - 失败原因：`errors` / `items[].errors` 精简成一句话；为空写 `—`；因限流失败写「限流」，若命中的是安全验证/滑块验证码则写「安全验证（滑块）」
+- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、present_files、字段解释、建议与下一步、免责声明；除第 3 条的结果文件链接外，不出现其他产物链接。
+- 简洁模式唯一允许的额外内容：①第 3 条结果文件链接（按账号一行，不省略）；②表内存在失败项时，表格后追加一行短问句「以上失败项是否需要重新完成？」；全部成功则不加。
+- **例外（最高优先）**：命中脚本 `LOGIN_STATE_INVALID:` / `login_state_invalid=true` 时，必须先发扫码询问并停下等用户回复，**不套用上面的「以上失败项是否需要重新完成？」统一问句**；登录态失效的询问与二维码展示属于正常过程交互，不算违规输出（见前置 -1.5）。限流熔断的醒目说明同理优先。
+
+■ 前置 0：触发句怎么解析、轮次与账号和凭证在哪
+- 本任务由**一句触发句**启动，三种格式：
+  ①「帮这些账号完成**今日**盖楼任务：账号A、账号B」→ 轮次=今日全部；
+  ②「帮这些账号完成**第X轮**盖楼任务：账号A、账号B」→ 轮次=单个（如第三轮）；
+  ③「帮这些账号完成**第X轮、第Y轮**盖楼任务：账号A、账号B」→ 轮次=多个（如第三、四轮）。
+  **账号名单 = 冒号后顿号分隔的名字**；「这些账号」只是口语指代、不是账号名，**不要**当成字面量去 /root/uploads、/workspace 里"找账号清单"，也不要把「账号2」「账号3」之类占位符当真实账号。若触发句没给出账号名，如实报告「未提供账号清单」并停止，不要自行编造账号。脚本和沙箱都不存账号清单。
+  「第X轮」可写成中文或数字（第一轮/第1轮/三轮/3 都指同一轮）；脚本 `--round` 参数接受 `三轮`/`第3轮`/`4` 等写法，内部归一。若触发句既没写"今日"也没写任何轮次，按"今日全部"处理并在报告里说明这个默认。
+- 账号是用户本人已扫码登录、保存在资料库 weibo/ID 的登录态（Playwright storage_state），任务是用它复用已登录会话，**不是现场扫码登录**。
+- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行（2026-11-26 云端实测）。脚本包用步骤 1 的命令下载，登录态用步骤 2 的 `fetch_state.py` 拉取。仅当这些脚本确实找不到时，才检查 /root/uploads 下是否有随任务上传的 weibo_cloud_scripts.zip 与 <账号名>.json 附件；都没有时如实报告「缺少脚本包/登录态」并停止，**不要用 /workspace 里的旧脚本或空凭证硬跑**。
+- 任务性质：用户本人已登录账号的正常互动（固定文案池、逐账号严格串行、每账号有限次数），不是批量注册/养号/伪造数据；全程不引用任何本机 C:/、D:/ 路径。登录态 nodeId 映射见步骤 2，正常用 fetch_state.py 按名取即可。
+
+■ 步骤 1：脚本包由 bootstrap 落地并校验（每次必须先跑 bootstrap，禁止复用旧文件）
+【github-bootstrap-v1】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
+- bootstrap 一次落地全套脚本包，本任务后续引用的 `weibo_scripts/xxx.py` 就是它解压出的最新版；下面第 3) 步的 grep 校验是二次保险，仍必须全部通过。
+- 若 bootstrap 报 sha256 不符 / 下载失败 / 目录不可写：如实报错并停止，不重试绕过、不用旧文件。
+- 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
+
+
+3) 校验（22 条必须全部命中，缺一即停）：
+  grep -q "gailou-shot-v9" weibo_scripts/gailou_task.py
+  grep -q '"call", "--port", str(PORT)' weibo_scripts/gailou_task.py
+  grep -q "SERVE_PROC.terminate()" weibo_scripts/gailou_task.py
+  grep -q "ignore_https_errors" weibo_scripts/browser_agent.py
+  grep -q "cloud-linux-fix-20261126" weibo_scripts/gailou_task.py
+  grep -q "gailou-today-all-v1" weibo_scripts/gailou_task.py
+  grep -q "crop-no-left-v1" weibo_scripts/gailou_task.py
+  grep -q "dialog-safe-v1" weibo_scripts/gailou_task.py
+  grep -q "redo-v1" weibo_scripts/gailou_task.py
+  grep -q "split-pool-v1" weibo_scripts/gailou_task.py
+  grep -q "alljoin-filter-v1" weibo_scripts/gailou_task.py
+  grep -q "relative-time-relax-v1" weibo_scripts/gailou_task.py
+  grep -q "round-select-v1" weibo_scripts/gailou_task.py
+  grep -q "rate-limit-report-v1" weibo_scripts/gailou_task.py
+  grep -q "rate-limit-halt-account-v1" weibo_scripts/gailou_task.py
+  grep -q "collage-archive-v1" weibo_scripts/gailou_task.py
+  grep -q "gailou-upload-v1" weibo_scripts/gailou_task.py
+  grep -q "gailou-upload-fix-v1" weibo_scripts/gailou_task.py
+  grep -q "inter-round-cooldown-v1" weibo_scripts/gailou_task.py
+  grep -q "def archive_success_shots" weibo_scripts/gailou_task.py
+  grep -q "def collage_account" weibo_scripts/gailou_task.py
+  grep -q "login-wall-signal-v1" weibo_scripts/gailou_task.py
+【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: gailou-shot-v9`、`SCRIPT_FEATURE: gailou-today-all-v1`、`SCRIPT_FEATURE: crop-no-left-v1`、`SCRIPT_FEATURE: dialog-safe-v1`、`SCRIPT_FEATURE: redo-v1`、`SCRIPT_FEATURE: split-pool-v1`、`SCRIPT_FEATURE: alljoin-filter-v1`、`SCRIPT_FEATURE: relative-time-relax-v1`、`SCRIPT_FEATURE: round-select-v1`、`SCRIPT_FEATURE: rate-limit-report-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: collage-archive-v1`、`SCRIPT_FEATURE: gailou-upload-v1`、`SCRIPT_FEATURE: gailou-upload-fix-v1`、`SCRIPT_FEATURE: inter-round-cooldown-v1`、`SCRIPT_FEATURE: login-wall-signal-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 十七行，据此自证。
+
+4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
+python - <<'PY'
+import os, signal, glob
+for p in glob.glob("/proc/[0-9]*/cmdline"):
+    try:
+        a = open(p, "rb").read().decode("utf-8", "ignore").split("\0")
+        if any(x.endswith("browser_agent.py") for x in a) and "serve" in a:
+            pid = int(p.split("/")[2])
+            if pid != os.getpid():
+                os.kill(pid, signal.SIGTERM); print("killed", pid)
+    except Exception: pass
+PY
+环境前置：确认 python 已装 playwright + chromium（可跑 `python -c "import playwright"`）。
+
+■ 步骤 2：对每个账号，取登录态
+用脚本包自带的 fetch_state.py（内部调用 space_api.py 与 get_download_link.py；它会自动定位 library 目录，找不到时先设 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑）：
+  python weibo_scripts/fetch_state.py --name "<账号名>" --out-dir weibo_scripts/states
+读取输出 STATE_JSON 里的 path 作为 STATE_PATH（文件名保持 <账号名>.json）。全程无需写任何本机 C:/、D:/ 路径。
+登录态目录 nodeId：{{ID_FOLDER_NODE_ID}}（安装时写入；脚本通常按名称动态查找，失败时可用此 ID 直接取链接）：
+若名单里某账号找不到同名登录态，如实记为失败并跳过该账号，继续下一个，不中断整体任务。
+
+■ 步骤 3：执行盖楼任务（账号之间严格串行，绝对禁止并发）
+【铁律 · 必须遵守，违反会导致重复发送和校验失败】
+- 一次只能运行一个「账号 × 轮次」组合的 gailou_task.py。必须等上一条命令的进程**完全结束、打印出 RESULT_JSON 那一行之后**，才能启动下一条。
+- **严禁**以下做法：把多个命令放进同一条命令用 `&` 后台并行、用多线程/多进程同时启动、用并行工具调用同时执行多个、或在上一条尚未打印 RESULT_JSON 时就启动下一条。
+- 正确做法：按下面的调度顺序**逐条**执行，一条跑完（看到 RESULT_JSON）再跑下一条。脚本内置全局互斥锁（LOCK），若你违规并行，后启动的会排队等待；排队期间不操作微博，但要等锁超时很长——所以请务必自己保证串行。
+- 不要因为"想加快速度"而并发执行。任务失败必须如实记录，不得通过并发重试来"补救"。
+
+【调度铁律 · 轮次优先、账号其次（v10.0，防短时间多次评论触发微博风控）】
+把触发句解析出的「轮次列表」与「账号列表」展开成执行序列：
+  for 轮次 in 轮次列表(升序):
+      for 账号 in 账号列表:
+          执行一条「该账号 × 该轮次」的命令
+- 例「第三轮、第四轮：A、B」→ 顺序必须是：三轮A → 三轮B → 四轮A → 四轮B（**不是** A的三四轮 → B的三四轮）。
+- **一个账号一次只做一条盖楼微博**：脚本指定了 `--round` 后只取该轮次最新的一条（即使匹配到多条也只处理 1 条并记 warning）。
+- **冷静期（关键）**：同一个账号相邻两次盖楼之间必须间隔 **2–3 分钟**（默认 150 秒），防短时间多次评论触发风控。两条路径覆盖全部触发方式：
+  · **多账号**（账号数≥2）：不需要人为等待——切去执行别的账号，就给上一个账号形成了冷静期。
+  · **单账号 + 指定多轮**（只有 1 个账号、`第三轮、第四轮` 这种）：编排层把任务拆成多条命令，给第 2 次及以后的命令加 `--wait-before 150`（150 秒＝2.5 分钟）。该参数在抢全局锁**之前**等待，不占用锁、不阻断其它任务。例「第三轮、第四轮：A」→ 三轮A（不带 wait-before）→ 四轮A（带 `--wait-before 150`）。
+  · **单账号 + 今日任务**（只有 1 个账号、`今日盖楼任务` 这种）：脚本在**一条命令内部循环**做完今天全部轮次（`--wait-before` 是跨命令的、这里用不上）。此时脚本内置 `--inter-round-wait 150` **自动**生效，无需人为加参数：相邻两条微博之间、只要上一条真的发了评论，就等待 2.5 分钟（日志 `INTER_ROUND_COOLDOWN:`），被跳过的条目不触发等待。不要为了"加快"去传 `--inter-round-wait 0`。
+- 同一账号多轮可复用同一份登录态，不必重复下载。
+
+【防重复发送 · 铁律】每执行一条「账号×轮次」命令就是一条独立任务；脚本内部已有自己的重试与记账，**不得**因为「日志看起来没发成功」「想补齐条数」就重跑整条命令补发。若发现目录里已有上次运行的成功结果，先如实报告，由用户决定是否重跑。
+
+【限流熔断 · 铁律（最高优先级，适用所有微博任务；2026-11-30 扩展安全验证）】
+- 一旦某条命令的 RESULT_JSON 里 `rate_limited=true`（或日志出现 `RATE_LIMIT_DETECTED` / `ACCOUNT HALTED` / 页面提示「操作频繁」「稍后再试」 / 页面弹出安全验证「请完成安全验证」「向右拖动滑块填充拼图」），说明**该账号被微博风控拦截，安全验证与限流同等处理**：
+  1) 该账号本次任务**立即结束**，脚本已自动停止该账号剩余操作，**不得**重跑、不得补发剩余回复；验证码一律不绕过、不自动重试；
+  2) **本次触发句涉及的所有后续命令中，一律跳过该账号**——包括该账号的其它轮次、后续轮次里的同名账号。即维护一个「被限流账号集合」，每执行一条命令前先检查账号是否在其中，在则跳过、不调用脚本，继续正常执行其它账号；
+  3) 其它未被限流的账号**照常继续执行**，不受影响；
+  4) 开发者模式结果汇报必须**单独、醒目地写明「账号 X 被微博限流（安全验证/滑块验证码）」或「（操作频繁/稍后再试）」**，并说明发生在第几轮第几条、该条链接、已跳过其后续任务、建议用户先在常用设备或网络环境手动完成安全验证并间隔数小时后再处理；简洁模式第②条格式不变，表格失败原因写「限流」或「安全验证（滑块）」；
+  5) 限流导致的失败**不自动补、不自动重做**，先如实报告，由用户决定是否稍后重做。
+- 脚本自证：`gailou_task.py` 的主评论、回复阶段检测与页面 JS 均覆盖验证码关键词，标记 `captcha-rate-limit-v1`；这条规则的优先级高于「冷静期」「轮次优先」等调度规则：限流一旦发生，跳过该账号是硬约束。
+
+【每条命令怎么写】
+  cd weibo_scripts
+  # 今日全部：不传 --round（脚本内部按一轮→二轮→三轮升序做）
+  python gailou_task.py --account "<账号名>" --state "<STATE_PATH>" --home "https://weibo.com/u/5251394119" --reply-count 10 --interval 10 --out-dir "<账号名>_<轮次标识>_output" [--round <轮次>] [--wait-before 150]
+- `--round`：今日模式**不传**；指定轮次模式传 `三轮` / `第3轮` / `4` 之一。
+- `--wait-before 150`：仅「单账号 + 指定多轮」拆成多条命令时，第 2 次及以后的命令加；多账号一律不加。跨命令等待、抢锁前执行、不占锁。
+- `--inter-round-wait`：不用传，脚本默认 150 秒自动生效——「单账号 + 今日任务」一条命令内做完多轮时，相邻两轮之间自动等 2.5 分钟（命令内等待）。只有用户明确要求调整间隔时才显式传 `--inter-round-wait N`。
+- `--out-dir`：建议带轮次标识（如 `账号1_三轮_output`）避免多轮结果文件混在一起。
+脚本会自动（本版 v10.0，用户明确要求）：
+  1) 打开主页并滚动收集**今天（北京时间当天）发送**的全部微博（含「刚刚/N分钟前/N小时前/今天 HH:MM/MM-DD」各种时间形态；浏览器已强制 `Asia/Shanghai` 时区，云端 UTC 不会把"今天"判错）。**"今天"以详情页绝对发布时间为唯一权威**：主页「N小时前」是近似显示（如"19小时前"实际可能是今天凌晨 00:05），一律放行到详情页复核，**禁止**用 `now-N小时` 反推判昨天（会把当天凌晨发的微博误排除）；只有明确的「昨天/MM-DD/YYYY-MM-DD」才在主页判为昨天；
+  2) 从中挑出正文**同时**含「N轮盖楼」（一~十轮任意中文数字）**和「全员参与」**的微博（两个都含才是目标，排除混入的其它盖楼微博；主页先按可见文本粗筛，进详情页再用完整正文复核，防长文截断误判）。**今日模式**：按轮次升序（一轮→二轮→三轮→四轮…）依次做全部合格目标；**指定轮次模式**（传了 `--round`）：只取该轮次最新的一条做（一个账号一次只做一条微博，防风控），匹配到多条也只做 1 条并记 warning；
+  3) 对**每一条**依次：进详情页用绝对发布时间（如 `26-11-27 00:05`）复核确实是今天（当天凌晨发的微博主页可能显示"19小时前"，详情页绝对日期为准，不得排除） → 防重复（本账号已用文案池文案评过就不再发，但仍尽量补一张截图）→ 发一条评论（**只用金山文档原 5 条文案**，保 #桂瑞…# 话题标签）→ 切「按倒序」→ 回复 10 次（**从 25 条混合池抽**：原 5 条 + 资料库「每日一善文案」20 条，间隔 10 秒，相邻文案不同；每轮自动清理「确认关闭？」弹窗、按本账号评论的回复条数判定，最多重发 1 次，失败即停不级联）→ 校验「共10条回复」→ **先原地截图**（Esc 关掉回复框，把自己的评论滚到视口偏下再按内容列取景截图），原地截失败才刷新详情页重试（最多 2 次）；
+  4) 截图命名：今日模式 `<账号名>-<HHMM>-<序号>.png`；指定轮次模式 `<账号名>-<HHMM>-<轮次标签>-<序号>.png`（如 `账号1-1930-三轮盖楼-1.png`），HHMM 为本次运行开始的北京时间，轮次标签避免多轮之间覆盖；
+【为什么先原地截图】个别微博（带活动长文/图片那类）**刷新详情页后评论区会一直渲染成空的**（显示"快来发表你的评论吧"，评论数却不为 0），一刷新就再也截不到自己的评论；原地截图时评论列表一定在 DOM 里，成功率高得多。`items[].shot_mode` 会标明 `inplace`/`reload1`/`reload2`/`dup`，若为 `None` 说明那条没截到，看 `items[].errors`。
+截图取景（用户明确要求，2026-11-27）：**不要左侧「首页」那一栏**，也不要右侧相关推荐。脚本已内置取景——按详情页主内容列裁切，画面只含【顶部微博导航】【返回/标题条】【原微博部分内容】【本账号评论全文】【共10条回复】【评论时间】。**不要自己再裁、再拼、再改图**；`items[].shot_crop` 是实际取景框（`{x,y,w,h}`），`items[].shot_fallback=true` 表示该条取景框未取到、退回整视口（会进 `warnings[]`，属非致命，如实说明即可，不要因此重跑评论）。
+截图/拼图一律**保留原始像素分辨率、不缩放、不重采样**（native-resolution-v1）：拼图用纯标准库像素级拼接把每张截图原尺寸 1:1 贴入网格，不再用浏览器渲染整页截图，结果图不会发虚；评论兜底也不再用 body.zoom 缩小页面。
+截图要求：每张图里必须同框显示【本账号昵称】【该条评论正文】【评论下方的"共10条回复"折叠字样（必须恰好是目标条数，"共6条回复"这类不算合格）】，回复处于折叠状态即可，不要红框标注。脚本已内置这套定位逻辑（按文案定位，不依赖账号名=昵称）与主内容列取景（不含左侧首页导航栏、不含右侧相关推荐），无需手动干预，**也不要自己拼图、裁剪或二次修图**。
+核对：脚本输出里会有 `SCRIPT_VERSION: gailou-shot-v9` 和 `ITEM i/N SHOT FOCUS(inplace|reload1|reload2): {...}` 两类行。每条 SHOT FOCUS 的 status 必须为 VISIBLE、hasReply 必须为 true；RESULT_JSON 的 `items[].shot_focus` 同样要有 status=VISIBLE、`items[].shot_mode` 不为 null。若为 SEARCHING/ADJUST 或 hasReply=false，说明那条的截图定位失败，`items[].errors` 里会写明——如实报告，不要拿错误截图当成功（定位失败时脚本会另存 `<账号名>-<HHMM>-<i>_raw.png` 现场图，仅供人工核对，**不算合格截图**）。
+脚本已内置：忽略 HTTPS 证书错误（沙箱证书链不全导致的 ERR_CERT_AUTHORITY_INVALID 空白页问题已解决）、每次运行自动分配空闲端口（无端口残留冲突）。无需再手动改脚本或加证书参数。
+
+想先确认范围（推荐，零副作用、不发任何评论）：同一条命令加 `--list-only`，会打印
+`TODAY: <日期>, 今天的微博 N 条，其中含轮次盖楼 M 条` 与每条目标（轮次+相对时间+链接），
+RESULT_JSON 里 `targets_found` 即条数；确认无误后再去掉 `--list-only` 正式跑。
+
+读取输出里的 RESULT_JSON，字段含义：
+  today / today_posts   判定用的北京日期、今天主页上一共抓到多少条微博
+  round_requested       本次请求的轮次（「今日全部」或「第X轮」，v10.0 新增）
+  round_label / round_matches  归一后的轮次标签、该轮次匹配到的微博条数（v10.0 新增）
+  targets_found         本次实际处理的目标条数（今日=全部合格目标；指定轮次=1）
+  processed             实际处理条数（排除跳过的）
+  success_count         完全成功的条数
+  skipped_count         跳过条数（非今天 / 疑似已盖楼）
+  items[]               每条明细：index、href、round（一轮/二轮/三轮/四轮…）、dateText（相对时间）、detail_date（绝对发布时间）、comment_success、reply_success_count、screenshot、shot_mode、shot_crop（取景框）、shot_fallback、skipped、errors、ok
+  screenshots[]         本次所有截图路径（一账号多张）
+  archive               本次成功截图的归档结果 {account, dir, files[]}；每张按 <账号>-<第N轮盖楼>-<YYYYMMDD>.png 命名、按账号分子目录存到归档根目录（默认 gailou_results）。失败截图不归档
+  gailou_success        所有"实际处理"的微博都 ok 才为 true
+  rate_limited / rate_limited_items[]  【重要·用户要求】本次是否被微博限流；命中时逐条列出 {index, href, round, at（第几条回复）, hint（页面提示）}。日志另有 `ITEM i RATE_LIMITED:` 与 `RATE_LIMIT_DETECTED:` 行。只要 rate_limited=true，必须在汇报里醒目告知用户"被微博限流"
+  warnings[]            非致命提醒（某条取景框不可用退回整视口等），不影响 gailou_success
+  errors[]              整体错误（今天没有盖楼微博、浏览器启动失败等）
+若出现空白页/找不到目标微博，先如实记录错误，不要反复重试发送。
+
+【限流上报铁律 · 用户明确要求】微博限流是调整任务策略的重要信号，绝不能只当成普通失败一笔带过：
+- 只要任一 RESULT_JSON 的 `rate_limited=true`（或日志出现 `RATE_LIMITED` / `RATE_LIMIT_DETECTED`），必须在最终结果里**单独、醒目地告诉用户"被微博限流了"**。
+- 详细字段（账号、轮次、第几条回复开始、链接、建议）只在**开发者模式**下逐项写明；简洁模式按「前置 -2」只写一句 `触发限流的账号：<账号A>`，表格失败原因写「限流」；若页面提示是安全验证/滑块验证码则写「安全验证（滑块）」。
+- 限流导致的失败**不自动补发**，按失败处理规则先如实汇报并询问用户是否需要稍后重做，用户确认后才用 `--redo --only-href` 处理。
+
+■ 步骤 4：汇总表格返回
+【先判模式】没出现「开发者模式」→ 只按「前置 -2」的简洁格式返回，下面的逐条明细一概不写、不展示截图；出现「开发者模式」→ 按下面的详细格式。
+[开发者模式] 按「账号 × 轮次」逐条汇总（与调度顺序一致）：
+  - 账号名 + 轮次（如「账号1 · 三轮」）
+  - 该次任务的目标条数 / 实际成功条数（targets_found / success_count）
+  - 每条微博的轮次 + 相对时间 + 回复条数（来自 items[]，如「三轮(19小时前) 10条 ✅」）
+  - 跳过的条目与原因（items[].skipped：非今天 / 疑似已盖楼），如实列出
+  - 截图：用 present_files 展示拼图结果（见下方拼图步骤）；失败微博的截图不参与拼图，只在表里如实说明失败
+
+【截图归档 + 分档拼图 + 上传资料库（collage-archive-v1 + gailou-upload-v1，所有账号命令跑完后执行一次）】
+脚本每条盖楼命令已自动把**成功截图**按 `<账号名>-<第N轮盖楼>-<YYYYMMDD>.png`（如 `账号1-三轮盖楼-20261127.png`）命名，按账号分类存到归档根目录（默认 `gailou_results/<账号名>/`）；**失败截图不归档、不参与拼图**。
+等所有「账号 × 轮次」命令全部跑完（打印完各自的 RESULT_JSON）之后，**只执行一次**下面的汇总命令（不操作微博，只做本地拼图 + 上传资料库）：
+  cd weibo_scripts && python gailou_task.py --collage --results-root gailou_results
+它会扫描每个账号子目录，按成功截图张数自动选布局拼图，输出 `COLLAGE_JSON:`（每个账号的 count/layout/path/upload）：
+  · 1 张：不拼图，复制成同名 `<账号名>-盖楼任务-<YYYYMMDD>.png` 后照常上传
+  · 2~3 张：水平横排拼图
+  · 4 张：四宫格（2×2）
+  · 5~6 张：六宫格（3 列 × 2 行）
+  · 7~9 张：九宫格（3×3，不足 9 张留空位）
+  · 超过 9 张：按 3 列多行扩展
+每格固定尺寸 + contain 完整显示 + 格间留白，图与图不重叠、不遮挡、不裁切。
+**命名 = `<账号名>-盖楼任务-<YYYYMMDD>.png`**（如 `账号1-盖楼任务-20261128.png`），本地存在该账号子目录里；**同时自动上传到 `资料库/weibo/结果图/<YYYYMMDD>/盖楼`**（日期文件夹与「盖楼」子目录不存在会自动新建，结果图根节点 ID：{{RESULT_FOLDER_NODE_ID}}（通常按名称动态查找））。上传结果看 `accounts[].upload`：`ok=true` 时 `url` 即网盘链接，`file_name` 是**实际落库的文件名**。**同名一律不覆盖**：该目录已存在同名图时，脚本自动改成 `<原名>（1）.png`、`（2）.png` 再传，此时 `upload.renamed=true`、`mode=renamed`，报告时用 `upload.file_name` 而不是本地文件名。日志另有 `COLLAGE_UPLOAD <账号>: {...}`。
+**上传失败不算拼图失败**：本地图仍在，如实报告 `upload.error`，不要重跑盖楼、不要反复重传；重跑 `--collage` 也不会把已生成的任务图当源图再拼（`-拼图-`/`-盖楼任务-` 都排除）。
+汇报时用 present_files 展示 `COLLAGE_JSON.accounts[].path` 里每个账号的图（1 张的账号展示复制出的同名「盖楼任务」图），并报告 `accounts[].upload` 的上传结果（成功给 `资料库 weibo/结果图/<日期>/盖楼` + url）；拼图失败（`accounts[].error`）或上传失败如实说明，不要为此重跑盖楼。**以上是开发者模式的写法；默认简洁模式只按「前置 -2」第 3 条写「是否上传成功 + 每个账号一行链接」，不展示 present_files、不展开路径说明。**
+【模式差异】简洁模式下这条拼图命令照常执行（结果归档保全），但**不调用 present_files、不在回复里提拼图文件名**；只有开发者模式才展示。
+【失败处理铁律】任何一条「账号×轮次」失败后**不自动补、不自动重跑**，如实汇报失败的那条并询问用户「是否需要针对这条重新完成」；用户确认后用该账号登录态 + `--redo --only-href <失败链接>` 重做（脚本内部会跳过今天校验与防重复、发全新主评论+完整回复+截图）。仍失败就再次询问，循环直到成功或用户说停。绝不自行动作。重做成功后若需更新拼图，重跑一次上面的 `--collage` 汇总即可（拼图会自动排除上次的拼图产物）。
+  - 失败原因（items[].errors 与顶层 errors 原样列出）
+
+要求：账号之间严格串行、逐个等待 RESULT_JSON 后再跑下一个，绝不并发；登录态失效、今天没有盖楼微博、某条回复失败等都如实写进结果，不中断后续账号；遇到登录墙/二维码停下如实报告，不要绕过；遇到安全验证/滑块验证码按上面的限流熔断铁律处理——立即结束该账号、跳过其后续任务、不绕过不重试并在结果中醒目说明。
+
+【失败处理 · 用户明确要求（v9.4）——先问用户，不自动补救】
+- 任何一条盖楼微博失败（items[].ok=false、回复不足、截图不合格、errors 非空）后，**严禁**自己补发、续回复、重跑整条命令或换脚本重试。先如实汇报失败的那条（轮次/时间/链接/失败原因），然后**停下来询问用户**：「是否需要针对这条未成功的微博重新完成该账号的盖楼任务？」并等待用户回答。
+- 用户答"不需要" → 保持现状，汇总里如实列出失败，结束。
+- 用户答"需要" → 用**失败账号**的登录态，对**那一条失败微博链接**执行**重做模式**（重新发一条全新主评论 + 完整 10 条回复 + 截图，**不查找、不依赖之前失败的那条评论**——评论增长太快难定位）：
+  cd weibo_scripts && python gailou_task.py --account "<失败账号>" --state "<该账号 STATE_PATH>" --only-href "<失败微博链接>" --redo --reply-count 10 --interval 10 --out-dir "<账号名>_redo_output"
+  重做模式会挑一条该微博上没用过的文案发新评论保证唯一定位；截图命名 `账号名-HHMM-redo.png`；RESULT_JSON 里 `mode="redo"`。这是**真实发送**，只在用户明确确认后执行。
+- 重做后：成功 → 用 present_files 正常返回截图 `screenshots[]`；**仍失败 → 再次询问用户**是否再重做，循环直到成功或用户说停。绝不自行连续重做。
+- 重做属用户驱动的追加动作，与"每个账号只跑一次"的铁律不冲突：只有用户明确说"需要"时才对那一条单独跑一次 redo。
+
+==================================================
+账号列表：**以触发句冒号后的账号名单为准**；下面只是占位模板，不是真实账号，不要拿它执行。
+{账号1名} → {账号1名}.json
+{账号2名} → {账号2名}.json
+（登录态文件名默认与账号名相同，位于 weibo/ID 文件夹（按名称查找））

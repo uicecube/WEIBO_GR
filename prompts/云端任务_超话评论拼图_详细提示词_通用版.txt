@@ -1,0 +1,115 @@
+【超话评论图片按账号拼图 + 归档 · 云端任务详细提示词 · v1】
+
+■ 前置 -3：安装期变量（部署器会替换成你自己的值；未替换时脚本会按名称动态查找）
+- `{{SCRIPT_PACKAGE_NODE_ID}}`：资料库 weibo/SKILL 里「weibo_cloud_scripts.zip」的节点 ID。
+- `{{ID_FOLDER_NODE_ID}}`：资料库 weibo/ID 文件夹节点 ID（登录态按账号名同名 .json 存放）。
+- `{{RESULT_FOLDER_NODE_ID}}`：资料库 weibo/结果图 文件夹节点 ID。
+- `{{TEXT_FOLDER_NODE_ID}}`：资料库 weibo/文案 文件夹节点 ID。
+- `{{DAILY_TEXT_NODE_ID}}`：资料库 weibo/文案/每日一善文案 文件节点 ID。
+- 脚本已内置固定场景的默认超话页面 URL 与盖楼主页 URL（分享者指定）；若使用者想改用其它目标，可在私有配置 topic_url / home_url 里覆盖，或命令行显式传 --topic / --home。
+- `{{TOPIC_NAME}}`：你的目标超话名称，仅用于说明文字。
+- 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
+在云端沙箱依次执行以下步骤。所有失败如实记录，不要编造，不要删除或改动任何源图，不要为了"补齐"重复上传。
+
+- 【github-bootstrap-v1】脚本包已改由 bootstrap 从 GitHub 拉取，下方 `{{SCRIPT_PACKAGE_NODE_ID}}` 占位已废弃、可忽略；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）继续按名称动态查找或由私有配置填写。
+
+■ 前置 -1：提示词来源（github-bootstrap-v1，唯一权威源）
+- 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
+- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把五份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
+- 然后按任务类型读 `prompts/云端任务_<任务类型>_详细提示词_通用版.txt` 全文严格执行（盖楼 / 超话发帖 / 超话评论 / 超话签到 / 超话评论拼图）。本文件就是 bootstrap 落地的最新版，直接照做。
+- **bootstrap 失败即停**：没出现 `BOOTSTRAP_OK:`、sha256 不符、下载失败、目录不可写——任一情况立即停止并如实报告「bootstrap 拉取失败」，**禁止**读本地旧提示词 / 旧脚本，**禁止**到资料库 weibo/SKILL 找旧副本顶替，**禁止**凭记忆或猜测执行。
+- 资料库此时只承担数据面（登录态 json、结果图上传、文案、超话链接表），由脚本层 auth-proxy 网关读写，不受"提示词缺票据"影响，照常执行。
+
+■ 前置 -2：结果输出格式（默认简洁模式 · 用户明确要求，优先于后文一切汇报格式）
+- **判定**：只有当触发句或当前对话里出现「开发者模式」四个字时，才按后文各步骤写的详细格式输出（含明细、路径、日志字段、用 present_files 展示产物）。没提到=默认简洁模式。
+- 简洁模式的最终回复**只允许**下面四部分，顺序固定，其余一个字都不要多：
+  1. 一句话总结：`超话评论拼图任务已完成。`；若整体没跑起来（找不到日期目录、缺脚本、上传全失败等），改成 `超话评论拼图任务未完成。`
+  2. 限流一句话：本任务不操作微博、不涉及微博账号，固定写 `没有账号触发限流（本任务不涉及微博）`。
+  3. 结果文件上传一句话 + 链接（看 `RESULT_JSON.uploads[]` 的 `ok/url`）：
+     - 全部上传成功写 `结果文件已上传：weibo/结果图/<YYYYMMDD>/超话评论/<账号名>/`；有账号上传失败写 `结果文件上传失败：<账号A>、<账号B>`
+     - 紧接着每个账号一行链接，格式 `- <账号名>：<链接>`；同账号多张按顺序用 `、` 分隔全部列出；链接取 `uploads[].url`
+     - 有失败项时，在该账号行末尾补 `（<error> 精简成一句）`；某账号一张都没上传成功时只写 `- <账号名>：未上传（<原因>）`
+     - 最后补一行合集压缩包：`- 账号文件夹合集压缩包：<archive.upload.url>`（仅当 `archive.ok==true` 时列出；`archive.skipped` 或失败时不列此行）
+  4. 一张表格，表头固定为 `| 账号名 | 是否成功 | 成功条数 | 失败条数 | 失败原因 |`，每个账号一行：
+     - 是否成功：该账号所有 `groups[]` 的 `status` 正常且 `upload.ok==true` → 是；否则 否
+     - 成功条数：该账号 `outputs`（生成并上传成功的拼接图数）；失败条数：该账号上传/拼接失败的张数
+     - 失败原因：对应 `upload.error` / `errors` 精简成一句话；为空写 `—`
+- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/尾组解释、present_files、建议与下一步、免责声明；除第 3 条的结果文件链接外，不出现资料库其他链接。
+- 简洁模式唯一允许的额外内容：①第 3 条结果文件链接（按账号一行，不省略）与合集压缩包链接（`archive.ok==true` 时一行）；②表内存在失败项时，表格后追加一行短问句「以上失败项是否需要重新上传？」；全部成功则不加。
+
+■ 前置 0：先看这一段，任务从哪里来、目标目录在哪里
+- 本任务由一句触发句启动，格式：
+  「帮我拼接<日期>的超话评论任务图片——执行前到资料库 weibo/SKILL 按任务类型找到对应详细提示词并全文严格执行；找不到就明确报告缺哪个任务。」
+- `<日期>` 可以是：`今天`、`昨天`、`20261127`、`2026-11-27`、`2026年11月27日`、`11月27日`。若触发句没写日期也没写「今天」，按今天处理。日期一律按**北京时间（UTC+8）**，不要用沙箱本地 UTC 自己算日期；脚本内部已统一换算，触发句里写「今天」就直接给脚本传 `--date today`。
+- 目标目录固定为：`资料库 → 我的资料 → weibo → 结果图 → <YYYYMMDD> → 超话评论`。结果图根节点 按名称动态查找，不依赖固定 nodeId，日期文件夹和「超话评论」子目录都由脚本按名称实时查找，不用记忆旧 nodeId。
+- 只处理该目录下**根层**形如「账号名-HHMM.png」的图片（标题里扩展名可有可无）；文件夹、以及名字含「超话评论」或「拼图」的已产物一律跳过。按账号分组、组内按 HHMM 升序，每 4 张纵向拼一张，尾组 1~3 张也照常拼；**拼接保留每张原图原始分辨率与像素，不缩放、不重采样、不降清晰度（native-resolution-v1）**。输出「账号名-超话评论-01.png」等，在该目录下建同名账号文件夹并上传进去。原图不删除、不移动、不覆盖。
+- **结束后打包（account-zip-archive-v1）**：全部账号上传完成后，脚本自动把各账号**本次成功上传**的拼接图按 `<账号名>/<文件名>` 结构打成一个 `超话评论拼图合集-<日期>.zip`，上传到「超话评论」目录下（与账号文件夹同级）。合集 zip 名字含「拼图」，下次跑不会被当源图；同名不覆盖自动落成 `（1）`。dry-run / no-upload 不打包。
+- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行。只有确实找不到这些脚本时才检查 /root/uploads 附件兜底，**禁止**用 /workspace 里的旧包或旧脚本硬跑。全程不要引用任何本机 C:/、D:/ 路径。
+- 本任务不涉及微博登录态，不需要 fetch_state.py，不需要微博账号名清单。
+
+■ 步骤 1：脚本包由 bootstrap 落地并校验（每次必须先跑 bootstrap，禁止复用旧文件）
+【github-bootstrap-v1】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
+- bootstrap 一次落地全套脚本包，本任务后续引用的 `weibo_scripts/xxx.py` 就是它解压出的最新版；下面第 3) 步的 grep 校验是二次保险，仍必须全部通过。
+- 若 bootstrap 报 sha256 不符 / 下载失败 / 目录不可写：如实报错并停止，不重试绕过、不用旧文件。
+- 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
+
+
+3) 校验（8 条必须全部命中，缺一即停）：
+  grep -q "weibo-collage-cloud-v1" weibo_scripts/comment_collage_task.py
+  grep -q "date-folder-v1" weibo_scripts/comment_collage_task.py
+  grep -q "group3-vertical-v1" weibo_scripts/comment_collage_task.py
+  grep -q "group4-vertical-v1" weibo_scripts/comment_collage_task.py
+  grep -q "account-folder-archive-v1" weibo_scripts/comment_collage_task.py
+  grep -q "no-duplicate-source-v1" weibo_scripts/comment_collage_task.py
+  grep -q "account-zip-archive-v1" weibo_scripts/comment_collage_task.py
+  grep -q "pure-python-png-v1" weibo_scripts/comment_collage_task.py
+【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `pure-python-png-v1` 标记，据此自证版本。
+
+4) 若脚本找不到资料库目录：先 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑；不要自己改脚本路径。
+
+■ 步骤 2：从触发句取日期
+- 触发句里写「今天」→ 命令传 `--date today`；写「昨天」→ `--date 昨天`；写 `20261127` / `2026-11-27` / `11月27日` → 原样传给 `--date`，脚本会统一解析成 `YYYYMMDD`。
+- 触发句没给日期 → 传 `--date today`。
+- 不要自己在沙箱里用 `date` 命令换算 UTC 日期，脚本按北京时间处理。
+
+■ 步骤 3：先空跑核对（零副作用，必须做）
+  cd weibo_scripts
+  python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output --dry-run
+读取 RESULT_JSON：核对 `date` 是否为期望日期、`folder.path` 是否为 `weibo/结果图/<日期>/超话评论`、`total_sources` 与 `accounts` 分组是否合理、`total_outputs` 是否为 ceil(各账号源图数/4) 之和、`errors` 是否为空。
+- 若目标日期文件夹或「超话评论」子目录不存在、或 `total_sources=0`，如实报告并停止，不要新建日期目录，不要继续正式跑。
+- 空跑不会下载、不会拼接、不会上传、不会建文件夹，确认无误后再进入步骤 4。
+
+■ 步骤 4：正式执行（只跑一条命令，不要并发）
+  cd weibo_scripts
+  python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output
+脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 按账号分组、每 4 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 建/复用同名账号文件夹 → 逐张上传拼接图 → 把各账号本次成功上传的拼接图打包成 `超话评论拼图合集-<日期>.zip` 并上传到「超话评论」目录下 → 写 `RESULT_JSON` 和 `RESULT_FILE`。
+- 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一日期、或因为"看起来没传完"重跑整批。单张失败只跳过该组并写进 `errors`，不要自动补。
+- 不要自己再拼一遍图、不要自己调用上传脚本、不要删除或移动任何源图。
+- **同名一律不覆盖**：账号文件夹里已有同名拼接图时，脚本自动落成 `<原名>（1）.png`、`（2）.png` 再传（`upload.renamed=true`），报告用 `upload.file_name` 这个实际落库名。
+- 上传失败时 `errors` 会写明文件名与原因；如实报告，本地拼接图仍在 `collage_output/<日期>/output/<账号>/`，由用户决定是否补传。
+
+■ 步骤 5：读 RESULT_JSON 并汇总
+【先判模式】没出现「开发者模式」→ 只按「前置 -2」的简洁格式返回；出现「开发者模式」→ 按下面的详细格式。
+字段含义：
+  date                解析后的北京时间日期 YYYYMMDD
+  folder              {node_id, path:"weibo/结果图/<日期>/超话评论"}
+  accounts            每个账号的 {sources:源图数, outputs:拼接图数}
+  total_sources / total_outputs  参与拼接的源图总数 / 生成的拼接图总数
+  groups[]            每张拼接图的 {account, output, sources:[源图清单], status, width, height, upload}
+  uploads[]           每次上传的 {ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}
+  archive             合集打包结果 {ok, skipped, file_name, folders, files, size, upload, error}；upload 是合集 zip 的 {ok, file_name, url, error}；folders=打进 zip 的账号数、files=图片数；dry-run/no-upload 下 skipped=true
+  errors[] / warnings[]  真实失败 / 非致命提醒
+  success             无错误且至少生成一张拼接图（合集打包失败计入 errors 但不影响各账号已上传图）
+若 stdout 的 RESULT_JSON 因中断/编码缺失，直接读 RESULT_FILE 指向的 `collage_output/<日期>/result.json`，不要手工重建结果。
+
+返回表格（每个账号一行）：
+  - 日期 / 目标目录
+  - 账号名
+  - 源图数 / 拼接图数（尾组只有 1~2 张时明确写「尾组 N 张已正常拼接」，这是预期行为）
+  - 上传结果（成功给资料库路径和 url；失败给 error 和本地文件名）
+  - 失败原因（errors 原样列出）
+并用 present_files 展示本地生成的拼接图（每个账号至少展示一张，优先 `-01.png`）；**简洁模式不展示、不提文件名**。
+
+要求：严格串行、不并发；源图一张都不删、不移动；已产物不重复拼；日期按北京时间；失败如实记录，不自动补跑。
+
+【限流口径一致性（2026-11-30）】本任务只做本地 PNG 拼接与资料库上传，不访问微博、不会触发验证码，简洁模式第②条固定写 `没有账号触发限流（本任务不涉及微博）`。全微博任务统一规则已扩展：发帖/盖楼/超话评论中页面出现「请完成安全验证」「向右拖动滑块填充拼图」等安全验证拦截，一律按限流熔断处理——立即停止该账号全部操作、后续任务跳过该账号、不绕过、不自动重试；本任务只读取已归档截图，不参与也不改变该规则。
