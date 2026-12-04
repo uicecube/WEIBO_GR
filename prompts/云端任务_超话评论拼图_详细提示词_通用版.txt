@@ -7,13 +7,14 @@
 - 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
 在云端沙箱依次执行以下步骤。所有失败如实记录，不要编造，不要删除或改动任何源图，不要为了"补齐"重复上传。
 
-- 【github-bootstrap-v1】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）按名称动态查找或由私有配置填写。
+- 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）按名称动态查找或由私有配置填写。
 
-■ 前置 -1：提示词来源（github-bootstrap-v1，唯一权威源）
+■ 前置 -1：提示词来源（github-bootstrap-v3，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
 - 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把五份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
 - 然后按任务类型读 `prompts/云端任务_<任务类型>_详细提示词_通用版.txt` 全文严格执行（盖楼 / 超话发帖 / 超话评论 / 超话签到 / 超话评论拼图）。本文件就是 bootstrap 落地的最新版，直接照做。
 - **bootstrap 失败即停**：没出现 `BOOTSTRAP_OK:`、sha256 不符、下载失败、目录不可写——任一情况立即停止并如实报告「bootstrap 拉取失败」，**禁止**读本地旧提示词 / 旧脚本，**禁止**到资料库 weibo/SKILL 找旧副本顶替，**禁止**凭记忆或猜测执行。
+- bootstrap 自带多源重试（network-resilience-v1）：入口 3 个来源 × 3 轮（GitHub API 直出 → jsDelivr → raw），sha 取不到时用 github.com 的 `commits/main.atom` 兜底，文件拉取 raw 失败自动换 jsDelivr 镜像。因此单次 502 / SSL EOF / 超时**不需要人工重跑，也不要自己改成单次拉取或换源**，等它跑完看结论。只有 stdout 出现 `ENTRY_FAIL` 或 `BOOTSTRAP_FAIL` 才按上一条停止。
 - 资料库此时只承担数据面（登录态 json、结果图上传、文案、超话链接表），由脚本层 auth-proxy 网关读写，不受"提示词缺票据"影响，照常执行。
 - 规则权威（rule-authority-v1）：本文件与它的全部「前置」节是本任务唯一的机器侧规则来源；README「执行须知」12 条只是人类侧摘要。两边措辞冲突时一律以本文件为准，不要照 README、旧文档或记忆执行。
 
@@ -45,7 +46,7 @@
 - 本任务不涉及微博登录态，不需要 fetch_state.py，不需要微博账号名清单。
 
 ■ 步骤 1：脚本包由 bootstrap 落地并校验（每次必须先跑 bootstrap，禁止复用旧文件）
-【github-bootstrap-v1】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
+【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
 - bootstrap 一次落地全套脚本包，本任务后续引用的 `weibo_scripts/xxx.py` 就是它解压出的最新版；下面第 3) 步的 grep 校验是二次保险，仍必须全部通过。
 - 若 bootstrap 报 sha256 不符 / 下载失败 / 目录不可写：如实报错并停止，不重试绕过、不用旧文件。
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
