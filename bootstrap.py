@@ -17,6 +17,7 @@ import hashlib
 import shutil
 import urllib.request
 import urllib.error
+import urllib.parse
 import zipfile
 import tempfile
 
@@ -36,8 +37,10 @@ def emit(tag, msg):
 
 
 def fetch(path):
-    """匿名拉取单个文件；带重试与大小上限；返回 bytes。"""
-    url = RAW + "/" + path.lstrip("/")
+    """匿名拉取单个文件；路径做 URL 编码（文件名含中文）；带重试与大小上限。"""
+    # 逐段编码：保留 / 分隔符，中文文件名转成 %XX，否则 urllib 用 ascii 编码会抛 UnicodeEncodeError
+    encoded = "/".join(urllib.parse.quote(seg, safe="") for seg in path.lstrip("/").split("/"))
+    url = RAW + "/" + encoded
     last = ""
     for attempt in range(1, RETRY + 1):
         try:
