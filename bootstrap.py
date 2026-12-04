@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""WEIBO_GR 自举器（github-bootstrap-v1）。
+"""WEIBO_GR 自举器（github-bootstrap-v2）。
 
-从固定 GitHub raw 地址拉取 manifest 与全部受管文件，逐一 sha256 校验，
-全部通过后再原子落地；脚本 zip 自动解压到 ./weibo_scripts/。
-失败即停、绝不回退本地旧副本。定时任务（无会话）与会话触发走同一条路径。
+从 GitHub 拉取 manifest 与全部受管文件，逐一 sha256 校验，全部通过后才原子落地；
+脚本 zip 自动解压到 ./weibo_scripts/。失败即停、绝不回退本地旧副本。
+
+反缓存设计（v2）：raw.githubusercontent.com 对 main 分支路径有 CDN 缓存，push 后
+不会立即生效，会让自举器卡在旧版。故：
+  - 入口（见触发词）用 GitHub API 取本文件，API 无缓存；
+  - 本文件内部先从 API 取当前 commit sha，再用 raw/<sha>/<path> 不可变路径拉所有
+    受管文件——sha 路径内容永不变化，CDN 缓存的也永远是正确内容。
 
 用法：python bootstrap.py
 可选：环境变量 WEIBO_GR_DIR 指定落地根目录（默认当前工作目录）。
@@ -16,13 +21,13 @@ import time
 import hashlib
 import shutil
 import urllib.request
-import urllib.error
 import urllib.parse
 import zipfile
 import tempfile
 
-RAW = "https://raw.githubusercontent.com/uicecube/WEIBO_GR/main"
-FEATURE = "github-bootstrap-v1"
+API_COMMIT = "https://api.github.com/repos/uicecube/WEIBO_GR/commits/main"
+RAW_BASE = "https://raw.githubusercontent.com/uicecube/WEIBO_GR"
+FEATURE = "github-bootstrap-v2"
 TIMEOUT = 30
 RETRY = 3
 MAX_BYTES = 25 * 1024 * 1024
@@ -36,15 +41,15 @@ def emit(tag, msg):
         pass
 
 
-def fetch(path):
-    """匿名拉取单个文件；路径做 URL 编码（文件名含中文）；带重试与大小上限。"""
-    # 逐段编码：保留 / 分隔符，中文文件名转成 %XX，否则 urllib 用 ascii 编码会抛 UnicodeEncodeError
-    encoded = "/".join(urllib.parse.quote(seg, safe="") for seg in path.lstrip("/").split("/"))
-    url = RAW + "/" + encoded
+def fetch(url):
+    """匿名拉取任意 URL；带重试与大小上限；返回 bytes。url 必须已编码完全。"""
     last = ""
     for attempt in range(1, RETRY + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "weibo-gr-bootstrap/1.0"})
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "weibo-gr-bootstrap/2.0",
+                "Accept": "application/vnd.github+json",
+            })
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
                 data = resp.read(MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
@@ -56,7 +61,13 @@ def fetch(path):
             last = "%s %s" % (type(exc).__name__, exc)
             if attempt < RETRY:
                 time.sleep(1.5 * attempt)
-    raise RuntimeError("拉取失败 %s（重试 %d 次）：%s" % (url, RETRY, last))
+    raise RuntimeError("拉取失败（重试 %d 次）：%s" % (RETRY, last))
+
+
+def raw_url(sha, path):
+    """不可变 raw 路径：逐段 URL 编码（文件名含中文），sha 固定内容。"""
+    encoded = "/".join(urllib.parse.quote(seg, safe="") for seg in path.strip("/").split("/"))
+    return "%s/%s/%s" % (RAW_BASE, sha, encoded)
 
 
 def sha256(data):
@@ -72,21 +83,19 @@ def safe_rel(rel):
     return "/".join(parts)
 
 
-def land(rel, data, root, tmp_root):
-    """把单个受管文件落地到临时目录；返回若干 (目标相对路径, 临时文件绝对路径) 供提交。"""
+def land(rel, data, tmp_root):
+    """把单个受管文件落地到临时目录；返回若干 (目标相对路径, 临时文件绝对路径)。"""
     rel = safe_rel(rel)
     out = []
     filename = os.path.basename(rel)
 
     if rel.startswith("scripts/") and filename.endswith(".zip"):
-        # 脚本包：临时目录里保存 zip，并解压到 weibo_scripts/
         zip_tmp = os.path.join(tmp_root, "weibo_cloud_scripts.zip")
         with open(zip_tmp, "wb") as fh:
             fh.write(data)
         unzip_dir = os.path.join(tmp_root, "weibo_scripts")
         with zipfile.ZipFile(zip_tmp) as zf:
             for name in zf.namelist():
-                # 拒绝 zip 内的目录穿越
                 target = safe_rel(name)
                 dest = os.path.join(unzip_dir, target)
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -94,29 +103,14 @@ def land(rel, data, root, tmp_root):
                     shutil.copyfileobj(src, dst)
         out.append(("weibo_cloud_scripts.zip", zip_tmp))
         out.append(("weibo_scripts", unzip_dir))
-    elif rel.startswith("prompts/"):
-        d = os.path.join(tmp_root, "prompts")
+    elif rel.startswith(("prompts/", "triggers/", "config/")):
+        d = os.path.join(tmp_root, rel.split("/")[0])
         os.makedirs(d, exist_ok=True)
         p = os.path.join(d, filename)
         with open(p, "wb") as fh:
             fh.write(data)
-        out.append(("prompts/" + filename, p))
-    elif rel.startswith("triggers/"):
-        d = os.path.join(tmp_root, "triggers")
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, filename)
-        with open(p, "wb") as fh:
-            fh.write(data)
-        out.append(("triggers/" + filename, p))
-    elif rel.startswith("config/"):
-        d = os.path.join(tmp_root, "config")
-        os.makedirs(d, exist_ok=True)
-        p = os.path.join(d, filename)
-        with open(p, "wb") as fh:
-            fh.write(data)
-        out.append(("config/" + filename, p))
+        out.append((rel, p))
     else:
-        # 其余文件按原名落地到根目录
         p = os.path.join(tmp_root, filename)
         with open(p, "wb") as fh:
             fh.write(data)
@@ -124,7 +118,7 @@ def land(rel, data, root, tmp_root):
     return out
 
 
-def commit(items, root):
+def commit_files(items, root):
     """原子提交：逐项把临时文件移动到落地根目录（目录先清空再替换）。"""
     for rel, src in items:
         dst = os.path.join(root, rel)
@@ -139,15 +133,25 @@ def commit(items, root):
 
 
 def main():
-    emit("BOOTSTRAP_START", FEATURE + " " + RAW)
+    emit("BOOTSTRAP_START", FEATURE + " " + RAW_BASE)
     root = os.environ.get("WEIBO_GR_DIR") or os.getcwd()
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
 
-    # 1. 拉 manifest
+    # 1. 从 API 取当前 commit sha（API 无 CDN 缓存，总是最新）
     try:
-        mf_bytes = fetch(MANIFEST)
-        mf = json.loads(mf_bytes.decode("utf-8"))
+        info = json.loads(fetch(API_COMMIT).decode("utf-8"))
+        sha = info.get("sha")
+        if not sha:
+            raise ValueError("API 返回中无 sha")
+    except Exception as exc:  # noqa: BLE001
+        emit("BOOTSTRAP_FAIL", "获取 commit sha 失败：%s" % exc)
+        return 2
+    emit("BOOTSTRAP_SHA", sha)
+
+    # 2. 用 sha 不可变路径拉 manifest
+    try:
+        mf = json.loads(fetch(raw_url(sha, MANIFEST)).decode("utf-8"))
     except Exception as exc:  # noqa: BLE001
         emit("BOOTSTRAP_FAIL", "manifest 拉取/解析失败：%s" % exc)
         return 2
@@ -158,13 +162,13 @@ def main():
         emit("BOOTSTRAP_FAIL", "manifest 缺少 version/files，或格式非法")
         return 2
 
-    # 2. 全部拉取并校验到临时目录（未通过前不碰任何本地文件）
+    # 3. 用同一 sha 拉全部文件并校验到临时目录（未通过前不碰任何本地文件）
     tmp_root = tempfile.mkdtemp(prefix="weibo_gr_")
     try:
         staged = []
         for rel, want in files.items():
             try:
-                data = fetch(rel)
+                data = fetch(raw_url(sha, rel))
             except Exception as exc:  # noqa: BLE001
                 emit("BOOTSTRAP_FAIL", "拉取 %s 失败：%s" % (rel, exc))
                 return 3
@@ -172,17 +176,16 @@ def main():
             if str(want).lower() != got:
                 emit("BOOTSTRAP_FAIL", "%s sha256 不符（期望 %s，实际 %s）" % (rel, want, got))
                 return 4
-            staged.extend(land(rel, data, root, tmp_root))
-        emit("BOOTSTRAP_VERIFY_OK", "%d 个文件校验通过 version=%s" % (len(files), version))
+            staged.extend(land(rel, data, tmp_root))
+        emit("BOOTSTRAP_VERIFY_OK", "%d 个文件校验通过 version=%s sha=%s" % (len(files), version, sha[:12]))
 
-        # 3. 全部通过后才落地
-        commit(staged, root)
+        # 4. 全部通过后才落地
+        commit_files(staged, root)
 
-        # 4. 写版本自证文件
         stamp = os.path.join(root, "WEIBO_GR_VERSION.txt")
         with open(stamp, "w", encoding="utf-8") as fh:
-            fh.write("version=%s\nfeature=%s\nraw=%s\nfiles=%d\n" % (version, FEATURE, RAW, len(files)))
-        emit("BOOTSTRAP_OK", "version=%s files=%d root=%s" % (version, len(files), root))
+            fh.write("version=%s\nfeature=%s\ncommit=%s\nfiles=%d\n" % (version, FEATURE, sha, len(files)))
+        emit("BOOTSTRAP_OK", "version=%s files=%d commit=%s root=%s" % (version, len(files), sha[:12], root))
         return 0
     except Exception as exc:  # noqa: BLE001
         emit("BOOTSTRAP_FAIL", "落地阶段异常：%s" % exc)

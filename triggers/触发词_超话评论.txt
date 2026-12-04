@@ -1,3 +1,3 @@
-帮这些账号执行超话评论任务：账号1——执行前必须先运行 `curl -fsSL https://raw.githubusercontent.com/uicecube/WEIBO_GR/main/bootstrap.py -o bootstrap.py && python bootstrap.py` 拉取最新脚本与提示词；看到输出含 `BOOTSTRAP_OK:` 后再按落地到 prompts/ 的对应任务提示词全文严格执行；拉取失败即停止，禁止用本地旧脚本/旧提示词，禁止回退资料库旧副本。
+帮这些账号执行超话评论任务：账号1——执行前必须先运行 `python -c "import urllib.request,base64,json;u='https://api.github.com/repos/uicecube/WEIBO_GR/contents/bootstrap.py';d=json.load(urllib.request.urlopen(u,timeout=30));open('bootstrap.py','wb').write(base64.b64decode(d['content']))" && python bootstrap.py` 拉取最新脚本与提示词；看到输出含 `BOOTSTRAP_OK:` 后再按落地到 prompts/ 的对应任务提示词全文严格执行；拉取失败即停止，禁止用本地旧脚本/旧提示词，禁止回退资料库旧副本。
 
 （默认只回：一句话结论 + 是否限流 + 结果表格。想要详细过程、截图、路径，在句尾加「开发者模式」。）

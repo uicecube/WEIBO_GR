@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-04.1",
+  "version": "2026-12-04.2",
   "feature": "github-bootstrap-v1",
   "raw": "https://raw.githubusercontent.com/uicecube/WEIBO_GR/main",
   "files": {
@@ -9,11 +9,11 @@
     "prompts/云端任务_超话签到_详细提示词_通用版.txt": "f7756bb740b9155dc4774babc50f066c2722f5cb019ec74506ea7fd6f233eb68",
     "prompts/云端任务_超话评论_详细提示词_通用版.txt": "741a20d1a5e2f81f4732484680a24d8c523dfe6b3c047a71bcf5fbd0d604414c",
     "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "83b6bbb83b14efe6e23a7ac3a87de0ed22662c6fc4e4df7ad0d1dad93e9a1d97",
-    "triggers/触发词_盖楼.txt": "6e89e833660506a2a56d4b7d93855662ba192509c41656389fadbbb85e2a27c5",
-    "triggers/触发词_超话发帖.txt": "bc6d047249c2bb65a80c3562863205b18ee344dadadf5797137b9cb77d612a3d",
-    "triggers/触发词_超话签到.txt": "ca45972d270f782983f6751bacd655eac10cd2079dc8b757ce769f62556095ba",
-    "triggers/触发词_超话评论.txt": "b11d842ebaa353584ca42c54cb546298ec711e316a94e6e9d9a629135a44f79f",
-    "triggers/触发词_超话评论拼图.txt": "a452bca45cc9ca944f53279c94df60f8b180cfdd1023b20bef73e4d61d41c7ba",
+    "triggers/触发词_盖楼.txt": "8bd314036856c009e94c92635c941bd8f1cbceea0bef6db0a9d09beacba27233",
+    "triggers/触发词_超话发帖.txt": "9c3685657f42f899edf40b0d1f3650dcc0481536461b7c79c384a2cf6644a4e3",
+    "triggers/触发词_超话签到.txt": "1a3c27ee8a4bfd31cd4e40992b6542f874f63c5413eabb9dc9705dc3093b5999",
+    "triggers/触发词_超话评论.txt": "4ef0d395c893a7ba209f4a7641c028b0c764bb8d39c063323f42b0c1b655b89a",
+    "triggers/触发词_超话评论拼图.txt": "18d9c01477dcfcfce35717fa7f8c8fc312ea5bcc93a83f650c6cbfdcf057bdd2",
     "config/weibo-private-config.template.json": "3e585645fd8d875aaf2fe8afb37a220850d9d43b0430b3b8300a08752257a714"
   }
 }

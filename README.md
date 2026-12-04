@@ -7,7 +7,7 @@
 每次执行任务前，先运行一次自举器：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/uicecube/WEIBO_GR/main/bootstrap.py -o bootstrap.py && python bootstrap.py
+python -c "import urllib.request,base64,json;u='https://api.github.com/repos/uicecube/WEIBO_GR/contents/bootstrap.py';d=json.load(urllib.request.urlopen(u,timeout=30));open('bootstrap.py','wb').write(base64.b64decode(d['content']))" && python bootstrap.py
 ```
 
 自举器会：
@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/uicecube/WEIBO_GR/main/bootstrap.py
 
 ## 为什么定时任务也能用
 
-GitHub raw 是公网匿名可读的，不需要会话票据、不需要资料库连接器。定时任务运行时没有用户会话，同样能执行上面那条 curl 命令拿到最新文件。会话触发时走完全相同的命令，两者行为一致。
+GitHub API 与 raw 都是公网匿名可读的，不需要会话票据、不需要资料库连接器。入口走 API（无 CDN 缓存，总是最新），受管文件走 commit-sha 不可变 raw 路径（内容固定，缓存不会出错）。定时任务运行时没有用户会话，同样能执行上面那条 curl 命令拿到最新文件。会话触发时走完全相同的命令，两者行为一致。
 
 数据面（登录态 json、结果图上传、文案、超话链接表）仍在各自使用者的资料库里，由脚本通过 auth-proxy 网关读写，不受影响。
 
