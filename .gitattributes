@@ -1,0 +1,9 @@
+# 强制所有文本文件在仓库内与工作区都用 LF 行尾。
+# 目的：manifest.json 里的 sha256 必须与 raw.githubusercontent.com 拉到的字节完全一致；
+# 若 git 自动转成 CRLF，哈希会不符，bootstrap 会（正确地）拒绝落地。
+* text=auto eol=lf
+
+# 二进制文件不做行尾转换
+*.zip binary
+*.png binary
+*.jpg binary
