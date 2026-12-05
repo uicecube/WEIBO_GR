@@ -52,7 +52,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（9 条必须全部命中，缺一即停）：
+3) 校验（10 条必须全部命中，缺一即停）：
   grep -q "weibo-collage-cloud-v1" weibo_scripts/comment_collage_task.py
   grep -q "date-folder-v1" weibo_scripts/comment_collage_task.py
   grep -q "group3-vertical-v1" weibo_scripts/comment_collage_task.py
@@ -62,6 +62,7 @@
   grep -q "account-zip-archive-v1" weibo_scripts/comment_collage_task.py
   grep -q "pure-python-png-v1" weibo_scripts/comment_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
+  grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
 【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `pure-python-png-v1` 标记，据此自证版本。
 
 4) 若脚本找不到资料库目录：先 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑；不要自己改脚本路径。

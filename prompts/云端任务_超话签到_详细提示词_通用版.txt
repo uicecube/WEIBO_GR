@@ -62,7 +62,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（9 条必须全部命中，缺一即停）：
+3) 校验（10 条必须全部命中，缺一即停）：
   grep -q "sign-task-cloud-v1" weibo_scripts/sign_task.py
   grep -q "account-first-v1" weibo_scripts/sign_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/sign_task.py
@@ -72,6 +72,7 @@
   grep -q "state-refresh-v1" weibo_scripts/sign_task.py
   grep -q "login-wall-uid-v1" weibo_scripts/sign_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
+  grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
 【校验失败铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑。本版已内置云端 Linux 兼容修复。正常输出会有 `SCRIPT_BUILD: sign-task-cloud-v1`、`SCRIPT_FEATURE: account-first-v1`、`SCRIPT_FEATURE: captcha-rate-limit-v1` 三行自证。
 
 4) 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。若确有上次遗留 agent 进程要清理，不要用 `pkill -f browser_agent`（会误杀当前 shell），按 /proc 精确匹配清理。

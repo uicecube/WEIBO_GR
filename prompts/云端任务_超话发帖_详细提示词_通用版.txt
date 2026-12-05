@@ -61,7 +61,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（9 条必须全部命中，缺一即停）：
+3) 校验（10 条必须全部命中，缺一即停）：
   grep -q "post-task-v9" weibo_scripts/post_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/post_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/post_task.py
@@ -71,6 +71,7 @@
   grep -q "state-refresh-v1" weibo_scripts/post_task.py
   grep -q "login-wall-uid-v1" weibo_scripts/post_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
+  grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: post-task-v9`、`SCRIPT_FEATURE: rate-limit-halt-account-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 三行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
