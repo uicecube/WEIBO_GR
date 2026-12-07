@@ -46,7 +46,7 @@
   4. 一张表格，表头固定为 `| 账号名 | 是否成功 | 成功条数 | 失败条数 | 失败原因 |`，一条「账号 × 轮次」占一行，账号名列写「账号·轮次」（如「账号1·三轮」）：
      - 是否成功：该条 `gailou_success==true` 且 `errors` 为空 → 是；否则 否
      - 成功条数：`success_count`；失败条数：`targets_found - success_count`（跳过项不算失败，结果为 0 就写 0）
-     - 失败原因：`errors` / `items[].errors` 精简成一句话；为空写 `—`；因限流失败写「限流」，若命中的是安全验证/滑块验证码则写「安全验证（滑块）」
+     - 失败原因：`errors` / `items[].errors` 精简成一句话；为空写 `—`；**因限流失败必须写明具体类型，禁止只写「限流」**：取该条 RESULT_JSON 的 `rate_limit_kind`（或 errors 中的 `【微博限流：<类型>】` 前缀）——`操作频繁` 写「操作频繁」，`安全验证（滑块/验证码）` 写「安全验证（滑块）」，`其他` 按 `rate_limit_hint` 写「其他（具体现象）」
 - 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、present_files、字段解释、建议与下一步、免责声明；除第 3 条的结果文件链接外，不出现其他产物链接。
 - 简洁模式唯一允许的额外内容：①第 3 条结果文件链接（按账号一行，不省略）；②表内存在失败项时，表格后追加一行短问句「以上失败项是否需要重新完成？」；全部成功则不加。
 - **例外（最高优先）**：命中脚本 `LOGIN_STATE_INVALID:` / `login_state_invalid=true` 时，必须先发扫码询问并停下等用户回复，**不套用上面的「以上失败项是否需要重新完成？」统一问句**；登录态失效的询问与二维码展示属于正常过程交互，不算违规输出（见前置 -1.5）。限流熔断的醒目说明同理优先。
@@ -95,8 +95,9 @@
   grep -q "state-refresh-v1" weibo_scripts/gailou_task.py
   grep -q "login-wall-uid-v1" weibo_scripts/gailou_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
-  grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
-【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: gailou-shot-v9`、`SCRIPT_FEATURE: gailou-today-all-v1`、`SCRIPT_FEATURE: crop-no-left-v1`、`SCRIPT_FEATURE: dialog-safe-v1`、`SCRIPT_FEATURE: redo-v1`、`SCRIPT_FEATURE: split-pool-v1`、`SCRIPT_FEATURE: alljoin-filter-v1`、`SCRIPT_FEATURE: relative-time-relax-v1`、`SCRIPT_FEATURE: round-select-v1`、`SCRIPT_FEATURE: rate-limit-report-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: collage-archive-v1`、`SCRIPT_FEATURE: gailou-upload-v1`、`SCRIPT_FEATURE: gailou-upload-fix-v1`、`SCRIPT_FEATURE: inter-round-cooldown-v1`、`SCRIPT_FEATURE: login-wall-signal-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 十七行，据此自证。
+   grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
+   grep -q "rate-limit-reason-kind-v1" weibo_scripts/gailou_task.py
+ 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: gailou-shot-v9`、`SCRIPT_FEATURE: gailou-today-all-v1`、`SCRIPT_FEATURE: crop-no-left-v1`、`SCRIPT_FEATURE: dialog-safe-v1`、`SCRIPT_FEATURE: redo-v1`、`SCRIPT_FEATURE: split-pool-v1`、`SCRIPT_FEATURE: alljoin-filter-v1`、`SCRIPT_FEATURE: relative-time-relax-v1`、`SCRIPT_FEATURE: round-select-v1`、`SCRIPT_FEATURE: rate-limit-report-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: collage-archive-v1`、`SCRIPT_FEATURE: gailou-upload-v1`、`SCRIPT_FEATURE: gailou-upload-fix-v1`、`SCRIPT_FEATURE: inter-round-cooldown-v1`、`SCRIPT_FEATURE: login-wall-signal-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 十七行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
 python - <<'PY'
@@ -155,7 +156,7 @@ PY
   1) 该账号本次任务**立即结束**，脚本已自动停止该账号剩余操作，**不得**重跑、不得补发剩余回复；验证码一律不绕过、不自动重试；
   2) **本次触发句涉及的所有后续命令中，一律跳过该账号**——包括该账号的其它轮次、后续轮次里的同名账号。即维护一个「被限流账号集合」，每执行一条命令前先检查账号是否在其中，在则跳过、不调用脚本，继续正常执行其它账号；
   3) 其它未被限流的账号**照常继续执行**，不受影响；
-  4) 开发者模式结果汇报必须**单独、醒目地写明「账号 X 被微博限流（安全验证/滑块验证码）」或「（操作频繁/稍后再试）」**，并说明发生在第几轮第几条、该条链接、已跳过其后续任务、建议用户先在常用设备或网络环境手动完成安全验证并间隔数小时后再处理；简洁模式第②条格式不变，表格失败原因写「限流」或「安全验证（滑块）」；
+  4) 开发者模式结果汇报必须**单独、醒目地写明「账号 X 被微博限流（<具体类型>）」**（类型取 `rate_limit_kind`：操作频繁 / 安全验证（滑块/验证码） / 其他），并说明发生在第几轮第几条、该条链接、已跳过其后续任务、建议用户先在常用设备或网络环境手动完成安全验证并间隔数小时后再处理；简洁模式第②条格式不变，表格失败原因按「前置 -2」写具体类型，禁止只写「限流」；
   5) 限流导致的失败**不自动补、不自动重做**，先如实报告，由用户决定是否稍后重做。
 - 脚本自证：`gailou_task.py` 的主评论、回复阶段检测与页面 JS 均覆盖验证码关键词，标记 `captcha-rate-limit-v1`；这条规则的优先级高于「冷静期」「轮次优先」等调度规则：限流一旦发生，跳过该账号是硬约束。
 
@@ -203,7 +204,7 @@ RESULT_JSON 里 `targets_found` 即条数；确认无误后再去掉 `--list-onl
 
 【限流上报铁律 · 用户明确要求】微博限流是调整任务策略的重要信号，绝不能只当成普通失败一笔带过：
 - 只要任一 RESULT_JSON 的 `rate_limited=true`（或日志出现 `RATE_LIMITED` / `RATE_LIMIT_DETECTED`），必须在最终结果里**单独、醒目地告诉用户"被微博限流了"**。
-- 详细字段（账号、轮次、第几条回复开始、链接、建议）只在**开发者模式**下逐项写明；简洁模式按「前置 -2」只写一句 `触发限流的账号：<账号A>`，表格失败原因写「限流」；若页面提示是安全验证/滑块验证码则写「安全验证（滑块）」。
+- 详细字段（账号、轮次、第几条回复开始、链接、建议）只在**开发者模式**下逐项写明；简洁模式按「前置 -2」只写一句 `触发限流的账号：<账号A>`，表格失败原因写具体类型（操作频繁 / 安全验证（滑块） / 其他（具体现象）），禁止只写「限流」。
 - 限流导致的失败**不自动补发**，按失败处理规则先如实汇报并询问用户是否需要稍后重做，用户确认后才用 `--redo --only-href` 处理。
 
 ■ 步骤 4：汇总表格返回
