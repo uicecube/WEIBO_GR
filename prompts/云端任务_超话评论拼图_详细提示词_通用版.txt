@@ -40,7 +40,7 @@
   「帮我拼接<日期>的超话评论任务图片——执行前到资料库 weibo/SKILL 按任务类型找到对应详细提示词并全文严格执行；找不到就明确报告缺哪个任务。」
 - `<日期>` 可以是：`今天`、`昨天`、`20261127`、`2026-11-27`、`2026年11月27日`、`11月27日`。若触发句没写日期也没写「今天」，按今天处理。日期一律按**北京时间（UTC+8）**，不要用沙箱本地 UTC 自己算日期；脚本内部已统一换算，触发句里写「今天」就直接给脚本传 `--date today`。
 - 目标目录固定为：`资料库 → 我的资料 → weibo → 结果图 → <YYYYMMDD> → 超话评论`。结果图根节点 按名称动态查找，不依赖固定 nodeId，日期文件夹和「超话评论」子目录都由脚本按名称实时查找，不用记忆旧 nodeId。
-- 只处理该目录下**根层**形如「账号名-HHMM.png」的图片（标题里扩展名可有可无）；文件夹、以及名字含「超话评论」或「拼图」的已产物一律跳过。按账号分组、组内按 HHMM 升序，每 4 张纵向拼一张，尾组 1~3 张也照常拼；**拼接保留每张原图原始分辨率与像素，不缩放、不重采样、不降清晰度（native-resolution-v1）**。输出「账号名-超话评论-01.png」等，在该目录下建同名账号文件夹并上传进去。原图不删除、不移动、不覆盖。
+- 只处理该目录下**根层**形如「账号名-HHMM.png」的图片（标题里扩展名可有可无）；文件夹、以及名字含「超话评论」或「拼图」的已产物一律跳过。按账号分组、组内按 HHMM 升序，每 5 张纵向拼一张，尾组 1~4 张也照常拼；**拼接保留每张原图原始分辨率与像素，不缩放、不重采样、不降清晰度（native-resolution-v1）**。输出「账号名-超话评论-01.png」等，在该目录下建同名账号文件夹并上传进去。原图不删除、不移动、不覆盖。
 - **结束后打包（account-zip-archive-v1）**：全部账号上传完成后，脚本自动把各账号**本次成功上传**的拼接图按 `<账号名>/<文件名>` 结构打成一个 `超话评论拼图合集-<日期>.zip`，上传到「超话评论」目录下（与账号文件夹同级）。合集 zip 名字含「拼图」，下次跑不会被当源图；同名不覆盖自动落成 `（1）`。dry-run / no-upload 不打包。
 - 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行。只有确实找不到这些脚本时才检查 /root/uploads 附件兜底，**禁止**用 /workspace 里的旧包或旧脚本硬跑。全程不要引用任何本机 C:/、D:/ 路径。
 - 本任务不涉及微博登录态，不需要 fetch_state.py，不需要微博账号名清单。
@@ -52,18 +52,19 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（10 条必须全部命中，缺一即停）：
+3) 校验（11 条必须全部命中，缺一即停）：
   grep -q "weibo-collage-cloud-v1" weibo_scripts/comment_collage_task.py
   grep -q "date-folder-v1" weibo_scripts/comment_collage_task.py
   grep -q "group3-vertical-v1" weibo_scripts/comment_collage_task.py
   grep -q "group4-vertical-v1" weibo_scripts/comment_collage_task.py
+  grep -q "group5-vertical-v1" weibo_scripts/comment_collage_task.py
   grep -q "account-folder-archive-v1" weibo_scripts/comment_collage_task.py
   grep -q "no-duplicate-source-v1" weibo_scripts/comment_collage_task.py
   grep -q "account-zip-archive-v1" weibo_scripts/comment_collage_task.py
   grep -q "pure-python-png-v1" weibo_scripts/comment_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
   grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
-【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `pure-python-png-v1` 标记，据此自证版本。
+【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `group5-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `pure-python-png-v1` 标记，据此自证版本。
 
 4) 若脚本找不到资料库目录：先 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑；不要自己改脚本路径。
 
@@ -75,14 +76,14 @@
 ■ 步骤 3：先空跑核对（零副作用，必须做）
   cd weibo_scripts
   python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output --dry-run
-读取 RESULT_JSON：核对 `date` 是否为期望日期、`folder.path` 是否为 `weibo/结果图/<日期>/超话评论`、`total_sources` 与 `accounts` 分组是否合理、`total_outputs` 是否为 ceil(各账号源图数/4) 之和、`errors` 是否为空。
+读取 RESULT_JSON：核对 `date` 是否为期望日期、`folder.path` 是否为 `weibo/结果图/<日期>/超话评论`、`total_sources` 与 `accounts` 分组是否合理、`total_outputs` 是否为 ceil(各账号源图数/5) 之和、`errors` 是否为空。
 - 若目标日期文件夹或「超话评论」子目录不存在、或 `total_sources=0`，如实报告并停止，不要新建日期目录，不要继续正式跑。
 - 空跑不会下载、不会拼接、不会上传、不会建文件夹，确认无误后再进入步骤 4。
 
 ■ 步骤 4：正式执行（只跑一条命令，不要并发）
   cd weibo_scripts
   python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output
-脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 按账号分组、每 4 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 建/复用同名账号文件夹 → 逐张上传拼接图 → 把各账号本次成功上传的拼接图打包成 `超话评论拼图合集-<日期>.zip` 并上传到「超话评论」目录下 → 写 `RESULT_JSON` 和 `RESULT_FILE`。
+脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 按账号分组、每 5 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 建/复用同名账号文件夹 → 逐张上传拼接图 → 把各账号本次成功上传的拼接图打包成 `超话评论拼图合集-<日期>.zip` 并上传到「超话评论」目录下 → 写 `RESULT_JSON` 和 `RESULT_FILE`。
 - 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一日期、或因为"看起来没传完"重跑整批。单张失败只跳过该组并写进 `errors`，不要自动补。
 - 不要自己再拼一遍图、不要自己调用上传脚本、不要删除或移动任何源图。
 - **同名一律不覆盖**：账号文件夹里已有同名拼接图时，脚本自动落成 `<原名>（1）.png`、`（2）.png` 再传（`upload.renamed=true`），报告用 `upload.file_name` 这个实际落库名。
@@ -105,7 +106,7 @@
 返回表格（每个账号一行）：
   - 日期 / 目标目录
   - 账号名
-  - 源图数 / 拼接图数（尾组只有 1~2 张时明确写「尾组 N 张已正常拼接」，这是预期行为）
+  - 源图数 / 拼接图数（尾组只有 1~4 张时明确写「尾组 N 张已正常拼接」，这是预期行为）
   - 上传结果（成功给资料库路径和 url；失败给 error 和本地文件名）
   - 失败原因（errors 原样列出）
 并用 present_files 展示本地生成的拼接图（每个账号至少展示一张，优先 `-01.png`）；**简洁模式不展示、不提文件名**。
