@@ -1,0 +1,3 @@
+# Python 编译缓存（运行 bootstrap.py 时生成，不应入库）
+__pycache__/
+*.py[cod]

@@ -3,7 +3,7 @@
 """WEIBO_GR 自举器（github-bootstrap-v3）。
 
 从 GitHub 拉取 manifest 与全部受管文件，逐一 sha256 校验，全部通过后才原子落地；
-脚本 zip 自动解压到 ./weibo_scripts/。失败即停、绝不回退本地旧副本。
+脚本 zip 自动解压到 <落地根目录>/weibo_scripts/。失败即停、绝不回退本地旧副本。
 
 反缓存设计（v2）：raw.githubusercontent.com 对 main 分支路径有 CDN 缓存，push 后
 不会立即生效，会让自举器卡在旧版。故：
@@ -21,7 +21,8 @@
   - 每个来源轮次之间退避；全部来源、全部轮次都失败才 BOOTSTRAP_FAIL。
 
 用法：python bootstrap.py
-可选：环境变量 WEIBO_GR_DIR 指定落地根目录（默认当前工作目录）。
+可选：环境变量 WEIBO_GR_DIR 指定落地根目录；未设置时默认落地到 $HOME/.weibo_gr_run
+（工作目录之外，避免平台把落地文件当作定时任务产物推送），并在工作目录建符号链接供相对路径使用。
 """
 import os
 import re
