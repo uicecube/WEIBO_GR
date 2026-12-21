@@ -40,7 +40,7 @@ ATOM_COMMIT = "https://github.com/uicecube/WEIBO_GR/commits/main.atom"
 RAW_BASE = "https://raw.githubusercontent.com/uicecube/WEIBO_GR"
 MIRROR_BASE = "https://cdn.jsdelivr.net/gh/uicecube/WEIBO_GR@"
 API_CONTENTS = "https://api.github.com/repos/uicecube/WEIBO_GR/contents"
-FEATURE = "github-bootstrap-v3"
+FEATURE = "github-bootstrap-v3-noprod-cwd"
 TIMEOUT = 25
 RETRY = 3
 BACKOFF = (2, 5)
@@ -217,9 +217,44 @@ def commit_files(items, root):
         shutil.move(src, dst)
 
 
+def link_into_cwd(root, cwd, stamp):
+    """在工作目录建立指向外部落地目录的相对路径入口（no-product-files-in-cwd-v3）。
+
+    平台会把工作目录里新出现的文件当「定时任务产物」推送通知。受管文件全部落地到
+    $HOME/.weibo_gr_run 后，这里只在工作目录放符号链接（链接名是固定目录名，非产物文件），
+    使任务提示词里的 prompts/ weibo_scripts/ config/ 相对路径照常可用；建链接失败
+    （如 Windows 无权限）则回退为复制。工作目录不留真实落地文件，平台就不推送产物。
+    """
+    if os.path.normcase(os.path.abspath(root)) == os.path.normcase(os.path.abspath(cwd)):
+        return
+    for d in ("prompts", "triggers", "config", "weibo_scripts"):
+        src = os.path.join(root, d)
+        if not os.path.isdir(src):
+            continue
+        dst = os.path.join(cwd, d)
+        try:
+            if os.path.islink(dst) or os.path.isfile(dst):
+                os.remove(dst)
+            elif os.path.isdir(dst):
+                shutil.rmtree(dst)
+            os.symlink(src, dst)
+        except Exception as exc:  # noqa: BLE001
+            emit("BOOTSTRAP_LINK_FALLBACK", "%s: %s" % (d, type(exc).__name__))
+            if not os.path.exists(dst):
+                shutil.copytree(src, dst)
+    try:
+        shutil.copyfile(stamp, os.path.join(cwd, "WEIBO_GR_VERSION.txt"))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def main():
     emit("BOOTSTRAP_START", FEATURE + " " + RAW_BASE)
-    root = os.environ.get("WEIBO_GR_DIR") or os.getcwd()
+    cwd_at_start = os.getcwd()
+    # 默认落地到 $HOME 下的外部目录而非当前工作目录：平台只扫工作目录里的新文件推产物
+    # 通知，脚本包/提示词/触发词放到外部即可避免（no-product-files-in-cwd-v3）。
+    # 入口命令显式设置 WEIBO_GR_DIR 时以它为准。
+    root = os.environ.get("WEIBO_GR_DIR") or os.path.join(os.path.expanduser("~"), ".weibo_gr_run")
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
 
@@ -269,6 +304,8 @@ def main():
         stamp = os.path.join(root, "WEIBO_GR_VERSION.txt")
         with open(stamp, "w", encoding="utf-8") as fh:
             fh.write("version=%s\nfeature=%s\ncommit=%s\nfiles=%d\n" % (version, FEATURE, sha, len(files)))
+        # 在工作目录只留符号链接（回退时复制），供相对路径引用；真实文件全在外部目录
+        link_into_cwd(root, cwd_at_start, stamp)
         emit("BOOTSTRAP_OK", "version=%s files=%d commit=%s root=%s" % (version, len(files), sha[:12], root))
         return 0
     except Exception as exc:  # noqa: BLE001
