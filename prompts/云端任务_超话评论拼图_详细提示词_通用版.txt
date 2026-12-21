@@ -23,9 +23,12 @@
 - 简洁模式的最终回复**只允许**下面三部分，顺序固定，其余一个字都不要多：
   1. 一句话总结：`超话评论拼图任务已完成。`；若整体没跑起来（找不到日期目录、缺脚本、上传全失败等），改成 `超话评论拼图任务未完成。`
   2. 限流一句话：本任务不操作微博、不涉及微博账号，固定写 `没有账号触发限流（本任务不涉及微博）`。
-  3. 一行生成数量：`本次生成 N 张新图片。`；N 取 RESULT_JSON 的 `total_outputs`（成功生成的拼接图张数，未生成写 0）。**本任务不输出任何表格**，不再按账号统计「是否成功/成功条数/失败条数/失败原因」——混合拼图后按账号统计会产生假失败，已整体取消该表格（no-per-account-table-v1）。
-- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/尾组解释、present_files、建议与下一步、免责声明；**禁止输出任何产物/上传内容**——不写「结果文件已上传/上传失败」、结果图目录、任何 weibo/ 路径、产物链接、拼接图/压缩包文件名；**禁止输出任何表格**（含账号逐行统计、成功/失败条数、失败原因）。拼接与上传照常执行（结果归档保全），但一律不进回复；只有「开发者模式」才展示产物、明细与链接。
-- 简洁模式**没有**任何额外内容：不追加「以上失败项是否需要重新完成？」之类的问句。本任务汇报口径版本标记 `no-per-account-table-v1`。
+  3. 一张**图片清单表**（valid-block-count-v1，取代旧账号统计表），表头固定为 `| 序号 | 图片 | 图中有效数量 |`：
+     - 每个 `groups[]` 元素一行：`序号` 按拼接图先后顺序从 1 递增；`图片` 取该元素的 `output`（如 `灭零评-14.png`）；`图中有效数量` 取该元素的 `valid_blocks`（脚本自动统计的非灰色占位块数，如 30）。
+     - 最后一行总计：`序号` 列写 `总计`、`图片` 列留空或写 `—`、`图中有效数量` 列写 RESULT_JSON 的 `total_valid_blocks`（所有图片有效数量之和）。
+     - **不再按账号统计、不输出账号逐行表格**——混合拼图后按账号统计会产生假失败，已取消（no-per-account-table-v1）。
+- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/尾组解释、present_files、建议与下一步、免责声明；**禁止输出任何产物/上传内容**——不写「结果文件已上传/上传失败」、结果图目录、任何 weibo/ 路径、产物链接、压缩包文件名；**禁止输出账号统计表**（含「是否成功/成功条数/失败条数/失败原因」列）。第 3 条的图片清单表是唯一允许出现的表格。拼接与上传照常执行（结果归档保全），但产物一律不进回复；只有「开发者模式」才展示产物、明细与链接。
+- 简洁模式**没有**额外内容：不追加「以上失败项是否需要重新完成？」之类的问句。
 
 ■ 前置 0：先看这一段，任务从哪里来、目标目录在哪里
 - 本任务由一句触发句启动，格式：
@@ -44,7 +47,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（12 条必须全部命中，缺一即停）：
+3) 校验（13 条必须全部命中，缺一即停）：
   grep -q "weibo-collage-cloud-v1" weibo_scripts/comment_collage_task.py
   grep -q "date-folder-v1" weibo_scripts/comment_collage_task.py
   grep -q "group3-vertical-v1" weibo_scripts/comment_collage_task.py
@@ -54,10 +57,11 @@
   grep -q "no-duplicate-source-v1" weibo_scripts/comment_collage_task.py
   grep -q "account-zip-archive-v1" weibo_scripts/comment_collage_task.py
   grep -q "merged-multiaccount-v1" weibo_scripts/comment_collage_task.py
+  grep -q "valid-block-count-v1" weibo_scripts/comment_collage_task.py
   grep -q "pure-python-png-v1" weibo_scripts/comment_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
   grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
-【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `group5-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `merged-multiaccount-v1` / `pure-python-png-v1` 标记，据此自证版本。
+【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-collage-cloud-v1` 与 `date-folder-v1` / `group3-vertical-v1` / `group4-vertical-v1` / `group5-vertical-v1` / `account-folder-archive-v1` / `no-duplicate-source-v1` / `account-zip-archive-v1` / `merged-multiaccount-v1` / `valid-block-count-v1` / `pure-python-png-v1` 标记，据此自证版本。
 
 4) 若脚本找不到资料库目录：先 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑；不要自己改脚本路径。
 
@@ -76,7 +80,7 @@
 ■ 步骤 4：正式执行（只跑一条命令，不要并发）
   cd weibo_scripts
   python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output
-脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 所有账号源图合成一个池子按时间统一排序、每 5 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 只建/复用一个 `灭零评<日期>` 文件夹 → 把全部 `灭零评-NN.png` 上传进去 → 打包成 `超话评论拼图合集-<日期>.zip`（zip 内仅 `灭零评<日期>/` 一个文件夹）并上传到「超话评论」目录下 → 写 `RESULT_JSON` 和 `RESULT_FILE`。
+脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 所有账号源图合成一个池子按时间统一排序、每 5 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 逐张统计拼接图的有效区块数（valid-block-count-v1，识别纯灰占位块，纯标准库解码 PNG，无需额外依赖）→ 只建/复用一个 `灭零评<日期>` 文件夹 → 把全部 `灭零评-NN.png` 上传进去 → 打包成 `超话评论拼图合集-<日期>.zip`（zip 内仅 `灭零评<日期>/` 一个文件夹）并上传到「超话评论」目录下 → 写 `RESULT_JSON` 和 `RESULT_FILE`。
 - 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一日期、或因为"看起来没传完"重跑整批。单张失败只跳过该组并写进 `errors`，不要自动补。
 - 不要自己再拼一遍图、不要自己调用上传脚本、不要删除或移动任何源图。
 - **同名一律不覆盖**：`灭零评<日期>` 文件夹里已有同名拼接图时，脚本自动落成 `<原名>（1）.png`、`（2）.png` 再传（`upload.renamed=true`），报告用 `upload.file_name` 这个实际落库名。
@@ -90,7 +94,8 @@
   merged_folder       合并归档文件夹名 灭零评<日期>（如 灭零评20261221）
   accounts            每个账号的 {sources:该账号源图数, outputs:该账号源图参与成功的拼接图数}（一张拼接图可含多个账号，仅作报告统计，不按账号分类拼）
   total_sources / total_outputs  参与拼接的源图总数 / 生成的拼接图总数（= ceil(total_sources/5)）
-  groups[]            每张拼接图的 {output, accounts:[该图包含的账号列表], sources:[源图清单], status, width, height, upload}；output 形如 灭零评-01.png
+  groups[]            每张拼接图的 {output, accounts:[该图包含的账号列表], sources:[源图清单], status, width, height, valid_blocks, total_blocks, gray_blocks, upload}；output 形如 灭零评-01.png；valid_blocks=图中有效区块数（非灰占位），total_blocks=该图理论区块总数（源图数×8），gray_blocks=灰占位块数
+  total_valid_blocks  所有拼接图 valid_blocks 之和，即图片清单表最后一行的「总计」
   uploads[]           每次上传的 {output（拼接图文件名）, ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}
   archive             合集打包结果 {ok, skipped, file_name, folders, files, size, upload, error}；upload 是合集 zip 的 {ok, file_name, url, error}；folders 恒为 1（zip 内仅 灭零评<日期>/ 一个文件夹）、files=图片数；dry-run/no-upload 下 skipped=true
   errors[] / warnings[]  真实失败 / 非致命提醒
