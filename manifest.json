@@ -1,12 +1,12 @@
 {
-  "version": "2026-12-21.1",
+  "version": "2026-12-21.2",
   "files": {
     "scripts/weibo_cloud_scripts.zip": "5226c0d1035568b8dd362ec99e06af1c3141d0f7c65410ebdb17cfadf6789692",
-    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "56576a11827df1152727fddcb92e6ced309decf1fe453022c3bb762324c35b7a",
+    "prompts/云端任务_盖楼_详细提示词_通用版.txt": "741da56eb63446dec1752e6400f4321c1a20004cb546730ca3001ee28e126cb1",
     "prompts/云端任务_超话发帖_详细提示词_通用版.txt": "8fefbd5f594bbee4bcbecdc0dfacab4e33d85552c17e2562ba8e86c3bf5e468a",
     "prompts/云端任务_超话签到_详细提示词_通用版.txt": "317874ed10d5a41c44ec152f0170c8b482aaeea8994b91774b49b7adacee59a9",
-    "prompts/云端任务_超话评论_详细提示词_通用版.txt": "ba9155816e91f63504221ffa178af4c4e6ce9cb59079626f4fa0cc76d3878378",
-    "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "a8e78fa5bc8b50a880b07856e56ac5a067e56c19ee339f85040febe4a3aa7f95",
+    "prompts/云端任务_超话评论_详细提示词_通用版.txt": "a3957121dd1fd98d1fac6f79d80d9852869e58b54c25b325b1aa3a3a1f3d1a9e",
+    "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "3ac7743ecf34b2a85ac15f5ec8a3bf841b3b6c24722eedd24664cb5a7aef2f9b",
     "triggers/触发词_盖楼.txt": "807ef1c9158629af8750df82ed6f0a74e37d139f241736dc758282413e9d8ab3",
     "triggers/触发词_超话发帖.txt": "4ecc4329eec1481a9dc3af72c145edad6c110cf112155f8f1e277cb219b4fcb6",
     "triggers/触发词_超话签到.txt": "a76779619d1fb8591927c99dd956beb284954da05f6ebd6f60625a85d43596ba",
