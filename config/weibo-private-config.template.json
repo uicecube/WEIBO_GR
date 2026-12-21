@@ -10,5 +10,6 @@
   "comment_texts_file": "",
   "topic_url": "",
   "home_url": "",
-  "_note_targets": "topic_url / home_url 留空时使用脚本内置的固定场景默认超话链接与盖楼主页 UID；只有想改用其它目标时才填写。"
+  "_note_targets": "topic_url / home_url 留空时使用脚本内置的固定场景默认超话链接与盖楼主页 UID；只有想改用其它目标时才填写。",
+  "_note_texts": "文案已全部内置脚本、开箱即用；daily_kind_file / post_texts_file / gailou_texts_file / comment_texts_file 都是可选覆盖，只有在想换成自己的文案时才填每行一条的纯文本文件路径。"
 }

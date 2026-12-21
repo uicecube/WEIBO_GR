@@ -7,7 +7,7 @@
 - 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
 在云端沙箱依次执行以下步骤。所有失败都如实记录，不要编造，不要因为列表延迟重复发送。
 
-- 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）按名称动态查找或由私有配置填写。
+- 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 自定义文案）按名称动态查找或由私有配置填写；每日一善文案已内置脚本（daily-text-builtin-v1），无需资料库 nodeId。
 
 ■ 前置 -1：提示词来源（github-bootstrap-v3，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
@@ -69,7 +69,7 @@
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
 
 
-3) 校验（26 条必须全部命中，缺一即停）：
+3) 校验（28 条必须全部命中，缺一即停）：
   grep -q "gailou-shot-v9" weibo_scripts/gailou_task.py
   grep -q '"call", "--port", str(PORT)' weibo_scripts/gailou_task.py
   grep -q "SERVE_PROC.terminate()" weibo_scripts/gailou_task.py
@@ -97,7 +97,8 @@
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
    grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
    grep -q "rate-limit-reason-kind-v1" weibo_scripts/gailou_task.py
- 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: gailou-shot-v9`、`SCRIPT_FEATURE: gailou-today-all-v1`、`SCRIPT_FEATURE: crop-no-left-v1`、`SCRIPT_FEATURE: dialog-safe-v1`、`SCRIPT_FEATURE: redo-v1`、`SCRIPT_FEATURE: split-pool-v1`、`SCRIPT_FEATURE: alljoin-filter-v1`、`SCRIPT_FEATURE: relative-time-relax-v1`、`SCRIPT_FEATURE: round-select-v1`、`SCRIPT_FEATURE: rate-limit-report-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: collage-archive-v1`、`SCRIPT_FEATURE: gailou-upload-v1`、`SCRIPT_FEATURE: gailou-upload-fix-v1`、`SCRIPT_FEATURE: inter-round-cooldown-v1`、`SCRIPT_FEATURE: login-wall-signal-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 十七行，据此自证。
+  grep -q "daily-text-builtin-v1" weibo_scripts/gailou_task.py
+ 【校验失败的铁律】如实报告「脚本包未通过校验」并**停止**，不得执行任何任务命令；**禁止**改用 /workspace、/root 或历史目录里遗留的旧 zip，**禁止**自行给脚本打补丁后继续跑，**禁止**以「功能看起来等价」为由跳过校验。旧包缺证书忽略会导致空白页、serve_down 用 Windows taskkill 在 Linux 无效会残留 agent 进程（2026-11-26 云端已踩过）；本版已内置修复。正常输出会有 `SCRIPT_VERSION: gailou-shot-v9`、`SCRIPT_FEATURE: gailou-today-all-v1`、`SCRIPT_FEATURE: crop-no-left-v1`、`SCRIPT_FEATURE: dialog-safe-v1`、`SCRIPT_FEATURE: redo-v1`、`SCRIPT_FEATURE: split-pool-v1`、`SCRIPT_FEATURE: alljoin-filter-v1`、`SCRIPT_FEATURE: relative-time-relax-v1`、`SCRIPT_FEATURE: round-select-v1`、`SCRIPT_FEATURE: rate-limit-report-v1`、`SCRIPT_FEATURE: rate-limit-halt-account-v1`、`SCRIPT_FEATURE: collage-archive-v1`、`SCRIPT_FEATURE: gailou-upload-v1`、`SCRIPT_FEATURE: gailou-upload-fix-v1`、`SCRIPT_FEATURE: inter-round-cooldown-v1`、`SCRIPT_FEATURE: login-wall-signal-v1`、`SCRIPT_FEATURE: daily-text-builtin-v1` 与 `SCRIPT_BUILD: cloud-linux-fix-20261126` 十八行，据此自证。
 
 4) 排障（通常不需要）：本版脚本会自动回收 agent 进程、启动时也会避开被残留占用的端口。若确有上次遗留的进程要清理，**不要**用 `pkill -f browser_agent`（会误杀当前 shell），改用按 /proc 精确匹配：
 python - <<'PY'
@@ -172,7 +173,7 @@ PY
 脚本会自动（本版 v10.0，用户明确要求）：
   1) 打开主页并滚动收集**今天（北京时间当天）发送**的全部微博（含「刚刚/N分钟前/N小时前/今天 HH:MM/MM-DD」各种时间形态；浏览器已强制 `Asia/Shanghai` 时区，云端 UTC 不会把"今天"判错）。**"今天"以详情页绝对发布时间为唯一权威**：主页「N小时前」是近似显示（如"19小时前"实际可能是今天凌晨 00:05），一律放行到详情页复核，**禁止**用 `now-N小时` 反推判昨天（会把当天凌晨发的微博误排除）；只有明确的「昨天/MM-DD/YYYY-MM-DD」才在主页判为昨天；
   2) 从中挑出正文**同时**含「N轮盖楼」（一~十轮任意中文数字）**和「全员参与」**的微博（两个都含才是目标，排除混入的其它盖楼微博；主页先按可见文本粗筛，进详情页再用完整正文复核，防长文截断误判）。**今日模式**：按轮次升序（一轮→二轮→三轮→四轮…）依次做全部合格目标；**指定轮次模式**（传了 `--round`）：只取该轮次最新的一条做（一个账号一次只做一条微博，防风控），匹配到多条也只做 1 条并记 warning；
-  3) 对**每一条**依次：进详情页用绝对发布时间（如 `26-11-27 00:05`）复核确实是今天（当天凌晨发的微博主页可能显示"19小时前"，详情页绝对日期为准，不得排除） → 防重复（本账号已用文案池文案评过就不再发，但仍尽量补一张截图）→ 发一条评论（**只用金山文档原 5 条文案**，保 #桂瑞…# 话题标签）→ 切「按倒序」→ 回复 10 次（**从 25 条混合池抽**：原 5 条 + 资料库 `weibo/文案/每日一善文案` 20 条，间隔 10 秒，相邻文案不同；若脚本打印 `DAILY_TEXT_MISSING:`（资料库缺该文件、池子只剩 5 条）照常跑完但必须如实记入 warnings；每轮自动清理「确认关闭？」弹窗、按本账号评论的回复条数判定，最多重发 1 次，失败即停不级联）→ 校验「共10条回复」→ **先原地截图**（Esc 关掉回复框，把自己的评论滚到视口偏下再按内容列取景截图），原地截失败才刷新详情页重试（最多 2 次）；
+  3) 对**每一条**依次：进详情页用绝对发布时间（如 `26-11-27 00:05`）复核确实是今天（当天凌晨发的微博主页可能显示"19小时前"，详情页绝对日期为准，不得排除） → 防重复（本账号已用文案池文案评过就不再发，但仍尽量补一张截图）→ 发一条评论（**只用金山文档原 5 条文案**，保 #桂瑞…# 话题标签）→ 切「按倒序」→ 回复 10 次（**从 25 条混合池抽**：原 5 条 + 脚本内置每日一善 20 条（daily-text-builtin-v1，开箱即用、无需下载资料库），间隔 10 秒，相邻文案不同；每日一善恒定有 20 条内置兜底，正常不会出现 `DAILY_TEXT_MISSING:`，万一打印则照常跑完但必须如实记入 warnings；每轮自动清理「确认关闭？」弹窗、按本账号评论的回复条数判定，最多重发 1 次，失败即停不级联）→ 校验「共10条回复」→ **先原地截图**（Esc 关掉回复框，把自己的评论滚到视口偏下再按内容列取景截图），原地截失败才刷新详情页重试（最多 2 次）；
   4) 截图命名：今日模式 `<账号名>-<HHMM>-<序号>.png`；指定轮次模式 `<账号名>-<HHMM>-<轮次标签>-<序号>.png`（如 `账号1-1930-三轮盖楼-1.png`），HHMM 为本次运行开始的北京时间，轮次标签避免多轮之间覆盖；
 【为什么先原地截图】个别微博（带活动长文/图片那类）**刷新详情页后评论区会一直渲染成空的**（显示"快来发表你的评论吧"，评论数却不为 0），一刷新就再也截不到自己的评论；原地截图时评论列表一定在 DOM 里，成功率高得多。`items[].shot_mode` 会标明 `inplace`/`reload1`/`reload2`/`dup`，若为 `None` 说明那条没截到，看 `items[].errors`。
 截图取景（用户明确要求，2026-11-27）：**不要左侧「首页」那一栏**，也不要右侧相关推荐。脚本已内置取景——按详情页主内容列裁切，画面只含【顶部微博导航】【返回/标题条】【原微博部分内容】【本账号评论全文】【共10条回复】【评论时间】。**不要自己再裁、再拼、再改图**；`items[].shot_crop` 是实际取景框（`{x,y,w,h}`），`items[].shot_fallback=true` 表示该条取景框未取到、退回整视口（会进 `warnings[]`，属非致命，如实说明即可，不要因此重跑评论）。

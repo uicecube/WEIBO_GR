@@ -7,7 +7,7 @@
 - 其余如 `<账号名>`、`账号1` 都是占位示例，不是真实账号；实际账号名由触发句给出。
 在云端沙箱依次执行以下步骤。所有失败都如实记录，不要编造；已签到不要重复点击。
 
-- 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 文案 / 每日一善）按名称动态查找或由私有配置填写。
+- 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId（ID / 结果图 / 自定义文案）按名称动态查找或由私有配置填写；每日一善文案已内置盖楼脚本（daily-text-builtin-v1），无需资料库 nodeId。
 
 ■ 前置 -1：提示词来源（github-bootstrap-v3，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
