@@ -1,5 +1,5 @@
 {
-  "version": "2026-12-24.3",
+  "version": "2026-12-24.4",
   "files": {
     "scripts/weibo_cloud_scripts.zip": "06f156125d2743dd0e0754ff880ba2f90e1115e48c3d148a89411d996327c728",
     "prompts/云端任务_盖楼_详细提示词_通用版.txt": "d96ca265a3e50ac306e10a135b3a44e1fd284ee79dd3de6d81ddafa2fbf110b3",
@@ -14,6 +14,8 @@
     "triggers/触发词_超话签到.txt": "a76779619d1fb8591927c99dd956beb284954da05f6ebd6f60625a85d43596ba",
     "triggers/触发词_超话评论.txt": "231b7ceb84dd0f748ed4ac45a72e182a58b338f305606b4f79ffd7f1aad31f72",
     "triggers/触发词_超话评论拼图.txt": "d83c80f98d8f4479975db81407e87c03e7d7051a812bde25fc63221c1ef673ee",
-    "config/weibo-private-config.template.json": "c0c7f45dba189e97a1fd288f76bc7175d4a623e716bdc09a4c9b89ee8562f4ec"
+    "config/weibo-private-config.template.json": "c0c7f45dba189e97a1fd288f76bc7175d4a623e716bdc09a4c9b89ee8562f4ec",
+    "README.md": "06b031987ad0b38d23cd8489e5fe75b286ee4908f5cc1330309bd73e54b84cf6",
+    "docs/从零部署教程.md": "2241858e0ec0997c0134fa41b6f1a7d8947f09b25279136242a657eede6dc48e"
   }
 }
