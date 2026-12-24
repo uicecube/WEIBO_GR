@@ -1,8 +1,8 @@
-【超话发帖拼图 · 云端任务详细提示词 · v4】
+【超话发帖拼图 · 云端任务详细提示词 · v5】
 
 ■ 前置 -3：占位符与默认值说明（无部署器替换；脚本按私有配置或名称动态查找）
 - `{{ID_FOLDER_NODE_ID}}` / `{{RESULT_FOLDER_NODE_ID}}`：资料库 weibo/ID、weibo/结果图 文件夹节点 ID；私有配置未填时脚本按名称查找。
-- `<账号名>`、`账号1` 都是占位示例，不是真实账号；真实昵称与累计发帖数从**用户随触发词一起发来的图片**视觉识别后写入清单。
+- `<账号名>`、`账号1` 都是占位示例，不是真实账号；真实昵称与累计发帖数从**用户随触发词一起发来的图片（或拼合大图拆出的单张截图）**视觉识别后写入清单。
 
 - 【github-bootstrap-v3】脚本包已改由 bootstrap 从 GitHub 拉取，资料库 weibo/SKILL 下的脚本包不再使用；其余数据面 nodeId 按名称动态查找或由私有配置填写；每日一善文案已内置盖楼脚本（daily-text-builtin-v1），无需资料库 nodeId。
 
@@ -23,18 +23,20 @@
   3. 一张**三列结果表**（three-column-table-v1），表头固定为 `| 微博昵称 | 发帖 | 发帖数量 |`：
      - `结果.rows[]` 每个元素一行：`微博昵称` 取 `nickname`；`发帖` 取 `post`，形如 `803 → 828`（小值在左、大值在右，与拼接图一致）；`发帖数量` 取 `diff`（两张图累计发帖数之差）。
      - 最后一行总计：`微博昵称` 列写 `总计`、`发帖` 列写 `—`、`发帖数量` 列写 RESULT_JSON 的 `total_diff`（各账号差值之和）。
-- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/识别过程解释、present_files、建议与下一步、免责声明；**禁止输出任何产物/上传内容**——不写「结果文件已上传/上传失败」、结果图目录、任何 weibo/ 路径、产物链接、压缩包文件名；**禁止输出账号统计表**（含「是否成功/成功条数/失败条数/失败原因」列）。第 3 条三列表是唯一允许出现的表格。拼接与上传照常执行（结果归档保全），但产物一律不进回复；只有「开发者模式」才展示产物、明细与链接。
+- 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/识别过程解释、present_files、建议与下一步、免责声明；**禁止输出任何产物/上传内容**——不写「结果文件已上传/上传失败」、结果图目录、任何 weibo/ 路径、产物链接、压缩包文件名、拆出了几张图；**禁止输出账号统计表**（含「是否成功/成功条数/失败条数/失败原因」列）。第 3 条三列表是唯一允许出现的表格。拼接与上传照常执行（结果归档保全），但产物一律不进回复；只有「开发者模式」才展示产物、明细与链接。
 - 简洁模式**没有**额外内容：不追加「以上失败项是否需要重新完成？」之类的问句。
 
 ■ 前置 0：先看这一段，源图从哪里来、上传到哪里
 - 本任务由**用户把图片和触发句一起发送**启动，格式：
   「帮我做<日期>的超话发帖拼图——执行前必须先运行 bootstrap 拉取最新脚本与提示词；看到 BOOTSTRAP_OK 后再按落地到 prompts/ 的对应任务提示词全文严格执行」
-  同时本条消息**附带若干张「我在桂瑞超话」截图**。日期默认今天，决定资料库上传目录 `weibo/结果图/<日期>/超话发帖` 与本地工作目录。
+  同时本条消息**附带「我在桂瑞超话」截图**：可以是单张截图，也可以是**把多张截图拼成一张的大图（拼合图 / 九宫格）**；一次可发多张拼合图，从而突破单次消息附件数量限制。日期默认今天，决定资料库上传目录 `weibo/结果图/<日期>/超话发帖` 与本地工作目录。
 - 【源图来源 · chat-images-input-v1，与超话评论拼图的关键区别】**初始图片不是从资料库下载，只使用用户本条消息随触发词一起发来的图片**。从本次对话的用户附件中取得每张图片的本地路径，用 `--images <路径1> <路径2> …` 传给脚本；若附件集中在一个目录也可用 `--input-dir <目录>`。**严禁到资料库找源图、严禁调用 get_download_link.py 下载源图、严禁把资料库已有图片当本次源图**。若用户没有附带图片，如实报告并停止，不要自作主张取资料库图片顶替。
-- 每张源图的上半部分是「我在桂瑞超话」页面：头像旁是微博昵称，中间是「累计发帖」数字。
-- 同一昵称的两张图按累计发帖数**升序水平拼接**（少的在左、多的在右），在拼接图上用黄绿色弧线与红色「+N 条」胶囊标出差值；输出 `<账号>-超话发帖.png`（account-post-filename-v1，如 `西瓜皮A002-超话发帖.png`）。
-- 【上传位置 · dated-post-folder-v1 / no-zip-archive-v1】全部对比图**直接上传到资料库 `weibo/结果图/<当天日期>/超话发帖` 文件夹下**（如今天 20261223 → `weibo/结果图/20261223/超话发帖`），**不新建任何子文件夹、不打包任何压缩包**。日期文件夹与「超话发帖」文件夹按名称动态查找（均为每日任务已建好的目录），不用记忆旧 nodeId；找不到即如实报错停止，不新建。用户发来的原图不删除、不移动、不覆盖。
-- 同名一律不覆盖：目标目录已有 `<账号>-超话发帖.png` 时，脚本自动落成 `<账号>-超话发帖（1）.png`、`（2）.png`（`upload.renamed=true`）。
+- 【拼合大图自动拆分 · montage-grid-split-v1】脚本按手机截图原始比例 1170:2532 自动识别拼合图的行×列网格，逐格裁出并做 RGBA 白底合成，自动跳过空白格，结果写到 `post_diff_output/<日期>/split/`，文件名形如 `<原图名>_r1c1.png`。单张原图原样保留。清单与后续识别都以**拆分后的单张截图**为准；不要自己手动切图、不要改拆分目录内容。
+- 每张单张截图的上半部分是「我在桂瑞超话」页面：头像旁是微博昵称，中间是「累计发帖」数字。
+- 同一昵称的两张图按累计发帖数**升序水平拼接**（少的在左、多的在右），用黄绿色弧线与红色「+N 条」胶囊标出差值（diff-annotation-v1）。
+- 【单张汇总输出 · crop-542-v1 / single-summary-image-v1 / summary-total-v1】每组结果图**只保留顶部 542px**（信息条 + 头像昵称 + 差值弧线 + 两栏「累计发帖」数字），裁掉等级进度条、SVIP 广告与下方无关内容；所有组按昵称顺序**纵向合并成一张汇总图**，图尾加「总计 +N 条」与日期/账号数，命名为 `<日期>-超话发帖汇总.png`（如 `20261224-超话发帖汇总.png`）。**不再输出每账号单图，只上传这一张汇总图。**
+- 【上传位置 · dated-post-folder-v1 / no-zip-archive-v1】汇总图**直接上传到资料库 `weibo/结果图/<当天日期>/超话发帖` 文件夹下**（如今天 20261224 → `weibo/结果图/20261224/超话发帖`），**不新建任何子文件夹、不打包任何压缩包**。日期文件夹与「超话发帖」文件夹按名称动态查找（均为每日任务已建好的目录），不用记忆旧 nodeId；找不到即如实报错停止，不新建。用户发来的原图不删除、不移动、不覆盖。
+- 同名一律不覆盖：目标目录已有 `<日期>-超话发帖汇总.png` 时，脚本自动落成 `<日期>-超话发帖汇总（1）.png`、`（2）.png`（`upload.renamed=true`）。
 - 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/upload_drive_file.py` 可直接调用，连接器显示 not_connected 也照常执行。全程不要引用任何本机 C:/、D:/ 路径。
 - 本任务不涉及微博登录态，不需要 fetch_state.py，不需要微博账号名清单。
 
@@ -42,11 +44,14 @@
 【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（六份提示词）、`triggers/`（六份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
 - 环境前置：本任务绘图依赖 Pillow，先确认 `python -c "from PIL import Image, ImageDraw, ImageFont; print('PILLOW_OK')"`；若未安装，执行 `python -m pip install pillow -q` 后再验证。资料库访问仍为纯标准库。
 
-3) 校验（14 条必须全部命中，缺一即停）：
-  grep -q "weibo-post-diff-cloud-v4" weibo_scripts/post_diff_collage_task.py
+3) 校验（17 条必须全部命中，缺一即停）：
+  grep -q "weibo-post-diff-cloud-v5" weibo_scripts/post_diff_collage_task.py
   grep -q "chat-images-input-v1" weibo_scripts/post_diff_collage_task.py
+  grep -q "montage-grid-split-v1" weibo_scripts/post_diff_collage_task.py
+  grep -q "crop-542-v1" weibo_scripts/post_diff_collage_task.py
+  grep -q "single-summary-image-v1" weibo_scripts/post_diff_collage_task.py
+  grep -q "summary-total-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "dated-post-folder-v1" weibo_scripts/post_diff_collage_task.py
-  grep -q "account-post-filename-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "no-zip-archive-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "date-folder-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "nickname-pair-v1" weibo_scripts/post_diff_collage_task.py
@@ -57,48 +62,50 @@
   grep -q "lib-find-fallback-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
   grep -q "config-autodiscover-v1" weibo_scripts/login_refresh.py
-【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-post-diff-cloud-v4` 及全部 `SCRIPT_FEATURE:` 标记，据此自证版本。
+【校验失败铁律】如实报告「脚本包未通过校验」并停止；禁止改用 /workspace、/root 或历史目录里的旧包，禁止自行打补丁后继续跑，禁止以「功能看起来等价」为由跳过校验。正常输出应有 `SCRIPT_VERSION: weibo-post-diff-cloud-v5` 及全部 `SCRIPT_FEATURE:` 标记，据此自证版本。
 
 4) 若脚本找不到资料库目录：先 `export WEIBO_LIBRARY_SKILL="$LIB"` 再跑；不要自己改脚本路径。
 
-■ 步骤 2：登记用户发来的图片并视觉识别昵称与累计发帖数（--prepare，必须做）
+■ 步骤 2：自动拆分拼合大图 + 登记图片并视觉识别昵称与累计发帖数（--prepare，必须做）
   cd weibo_scripts
   python post_diff_collage_task.py --date "<触发句里的日期>" --images "<用户图片路径1>" "<用户图片路径2>" … --out-dir post_diff_output --prepare
 - 若用户图片集中在同一附件目录，可改用 `--input-dir "<附件目录>"`。**只传用户本条消息发来的图片路径**，不传资料库路径。
-- 该命令只登记这些本地图片，写出 `manifest.template.json` 并打印 `MANIFEST_JSON`；**不下载、不拼接、不上传、不建文件夹**。
-- 逐张查看用户发来的源图（上半部分头像旁的微博昵称 + 中间「累计发帖」数字），把清单填完整：每个元素写 `{"file": "<图片文件名>", "local": "<图片本地路径>", "nickname": "<微博昵称>", "count": <累计发帖整数>}`，保存到 `post_diff_output/<日期>/manifest.json`。
-- 核对：每个昵称恰好 2 张图；数字只看「累计发帖」那一列（不要看「近30天互动」或等级进度）；昵称按原文照抄。缺图、数字模糊或同昵称不是恰好 2 张，如实报告并停止，不要猜。
+- 命令会先按网格自动拆分拼合大图（输出 `SPLIT:` 行），再把**拆分后的每一张单张截图**登记进 `manifest.template.json` 并打印 `MANIFEST_JSON`；**不下载、不拼接、不上传、不建文件夹**。
+- 逐张查看 `MANIFEST_JSON` 里 `local` 指向的拆分截图（上半部分头像旁的微博昵称 + 中间「累计发帖」数字），把清单填完整：每个元素写 `{"file": "<拆分图文件名>", "local": "<拆分图本地路径>", "nickname": "<微博昵称>", "count": <累计发帖整数>}`，保存到 `post_diff_output/<日期>/manifest.json`。
+- 核对：每个昵称恰好 2 张图；数字只看「累计发帖」那一列（不要看「近30天互动」或等级进度）；昵称按原文照抄。缺图、数字模糊或同昵称不是恰好 2 张，如实报告并停止，不要猜。重复出现的同名同数值拆分图（多张拼合图之间的重复格）只保留一组，不要重复列入清单。
 
 ■ 步骤 3：空跑核对（零副作用，必须做）
   cd weibo_scripts
   python post_diff_collage_task.py --date "<触发句里的日期>" --images "<用户图片路径1>" "<用户图片路径2>" … --out-dir post_diff_output --manifest post_diff_output/<日期>/manifest.json --dry-run
-读取 RESULT_JSON：核对 `folder.path` 是否为 `weibo/结果图/<日期>/超话发帖`、`input_images` 是否恰为用户发来的图片、`rows[]` 每个昵称的 `post`（小→大）、`diff`、`output`（`<昵称>-超话发帖.png`）与 `total_diff` 是否正确、`errors` 是否为空。
+读取 RESULT_JSON：核对 `folder.path` 是否为 `weibo/结果图/<日期>/超话发帖`、`input_images` 是否恰为用户发来的图片（含拆分图）、`rows[]` 每个昵称的 `post`（小→大）、`diff`、`output`（`<日期>-超话发帖汇总.png`）与 `total_diff` 是否正确、`errors` 是否为空。
 - 若资料库 weibo/结果图 下找不到日期文件夹、或该日期下找不到「超话发帖」文件夹、或用户未附带图片，如实报告并停止，**不要新建任何文件夹**。
 - 空跑不会拼接、不会上传、不会建文件夹，确认无误后再进入步骤 4。
 
 ■ 步骤 4：正式执行（只跑一条命令，不要并发）
   cd weibo_scripts
   python post_diff_collage_task.py --date "<触发句里的日期>" --images "<用户图片路径1>" "<用户图片路径2>" … --out-dir post_diff_output --manifest post_diff_output/<日期>/manifest.json
-脚本会自动完成：按昵称两两分组、按累计发帖升序（少的在左）水平拼接 → 用黄绿色弧线与红色「+N 条」胶囊标注差值 → 以 `<账号>-超话发帖.png` 命名逐张直接上传进 `weibo/结果图/<日期>/超话发帖` → 写 `RESULT_JSON` 和 `RESULT_FILE`。**不建额外子文件夹、不打包 zip**。
-- 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一批、或因为"看起来没传完"重跑整批。单张失败只跳过该行并写进 `errors`，不要自动补。
+脚本会自动完成：按昵称两两分组、按累计发帖升序（少的在左）水平拼接 → 黄绿色弧线与红色「+N 条」胶囊标注差值 → 每组裁切顶部 542px → 纵向合成**一张** `<日期>-超话发帖汇总.png`（图尾含总计）→ 只把这一张直接上传进 `weibo/结果图/<日期>/超话发帖` → 写 `RESULT_JSON` 和 `RESULT_FILE`。**不上传每账号单图、不建额外子文件夹、不打包 zip**。
+- 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一批、或因为"看起来没传完"重跑整批。失败如实写进 `errors`，不要自动补。
 - 不要自己再拼一遍图、不要自己调用上传脚本、不要删除或移动用户发来的图片。
-- **同名一律不覆盖**：目标目录已有 `<账号>-超话发帖.png` 时，脚本自动落成 `<账号>-超话发帖（1）.png`、`（2）.png` 再传（`upload.renamed=true`），报告用 `upload.file_name` 这个实际落库名。
+- **同名一律不覆盖**：目标目录已有 `<日期>-超话发帖汇总.png` 时，脚本自动落成 `<日期>-超话发帖汇总（1）.png`、`（2）.png` 再传（`upload.renamed=true`），报告用 `upload.file_name` 这个实际落库名。
 
 ■ 步骤 5：读 RESULT_JSON 并汇总
 【先判模式】没出现「开发者模式」→ 只按「前置 -2」的简洁格式返回；出现「开发者模式」→ 按下面的详细格式。
 字段含义：
   date                解析后的北京时间日期 YYYYMMDD（决定上传目录与本地工作目录）
   folder              {node_id, path:"weibo/结果图/<日期>/超话发帖"}
-  input_images[]      本次用户发来的图片本地路径（chat-images-input-v1，绝不来自资料库）
-  rows[]              每个昵称一行：{nickname, left, right, post:"803 → 828", diff, sources:[两张源图文件名], output:"<昵称>-超话发帖.png", status, path, upload}
-  total_diff          所有行 diff 之和，即三列表最后一行的「总计」
-  uploads[]           每次上传的 {output, ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}
-  errors[] / warnings[]  真实失败 / 非致命提醒
+  split_notes[]       拼合大图拆分记录（如 "xxx.png -> 3x3 网格，拆出 8 张"）
+  input_images[]      本次用户发来的图片（含拆分后单张截图）本地路径（chat-images-input-v1，绝不来自资料库）
+  rows[]              每个昵称一行：{nickname, left, right, post:"803 → 828", diff, sources:[两张源图文件名], output:"<日期>-超话发帖汇总.png", status, upload}
+  total_diff          所有行 diff 之和，即三列表最后一行的「总计」与汇总图尾部总计
+  summary             {filename:"<日期>-超话发帖汇总.png", path, size:[1000,H], blocks, total_diff, upload}
+  uploads[]           仅 1 条上传记录 {output, ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}
+  errors[] / warnings[]  真实失败 / 非致命提醒（拆分记录也会进 warnings）
   success             无错误且至少生成一行对比图
 若 stdout 的 RESULT_JSON 因中断/编码缺失，直接读 RESULT_FILE 指向的 `post_diff_output/<日期>/result.json`，不要手工重建结果。
 
-【仅开发者模式】返回明细：日期 / 目标目录 / 各昵称的两张源图与发帖数 / 差值 / 上传结果 / 失败原因；并用 present_files 展示本地生成的对比图（`post_diff_output/<日期>/output/` 下，至少展示一张）。**简洁模式不展示、不提文件名。**
+【仅开发者模式】返回明细：日期 / 目标目录 / 拆分情况 / 各昵称的两张源图与发帖数 / 差值 / 上传结果 / 失败原因；并用 present_files 展示 `summary.path` 指向的那一张汇总图。**简洁模式不展示、不提文件名。**
 
 要求：严格串行、不并发；用户发来的源图一张都不删、不移动；已产物不重复拼；日期按北京时间；失败如实记录，不自动补跑。
 
-【限流口径一致性（2026-11-30）】本任务只处理用户发来的截图、做本地图片拼接与资料库上传，不访问微博、不会触发验证码，简洁模式第②条固定写 `没有账号触发限流（本任务不涉及微博）`。
+【限流口径一致性（2026-11-30）】本任务只处理用户发来的截图、做本地图片拆分拼接与资料库上传，不访问微博、不会触发验证码，简洁模式第②条固定写 `没有账号触发限流（本任务不涉及微博）`。
