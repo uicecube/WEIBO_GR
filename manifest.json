@@ -1,21 +1,21 @@
 {
-  "version": "2026-12-24.5",
+  "version": "2026-12-24.6",
   "files": {
-    "scripts/weibo_cloud_scripts.zip": "ddbedb1b749b072c8be46982b34d06bced2480f5175e9ee7a5108ebf0bedd6d5",
+    "README.md": "288182354ba8d11ae13562944faa3c2a0dfdc064b6c841494a2615521531305c",
+    "config/weibo-private-config.template.json": "c0c7f45dba189e97a1fd288f76bc7175d4a623e716bdc09a4c9b89ee8562f4ec",
+    "docs/从零部署教程.md": "e9b7092d7304182095ed3b3b65ab7c2dc88d2e1036c1c0384801ea6298091c00",
     "prompts/云端任务_盖楼_详细提示词_通用版.txt": "d96ca265a3e50ac306e10a135b3a44e1fd284ee79dd3de6d81ddafa2fbf110b3",
     "prompts/云端任务_超话发帖_详细提示词_通用版.txt": "77e110255d87b4ca897a5a931a4924315b9593b94d870803be755ea8abc4e094",
     "prompts/云端任务_超话发帖拼图_详细提示词_通用版.txt": "564fe9496cad494400bee1686383efac7c623318e218dc1043e6c1391c1379c7",
     "prompts/云端任务_超话签到_详细提示词_通用版.txt": "9644486226c10d10f371a119fac686d9672cd102e32cca1de7aee4678af8f7d7",
     "prompts/云端任务_超话评论_详细提示词_通用版.txt": "42435aab31c3dd0c4d4c12b3cc2e3111f34c8967b7acf640364d0722033a2a06",
     "prompts/云端任务_超话评论拼图_详细提示词_通用版.txt": "806311095284152953c78ade4e55762ead26e55cccfed0c7b9dc7895278effd9",
+    "scripts/weibo_cloud_scripts.zip": "ddbedb1b749b072c8be46982b34d06bced2480f5175e9ee7a5108ebf0bedd6d5",
     "triggers/触发词_盖楼.txt": "807ef1c9158629af8750df82ed6f0a74e37d139f241736dc758282413e9d8ab3",
     "triggers/触发词_超话发帖.txt": "4ecc4329eec1481a9dc3af72c145edad6c110cf112155f8f1e277cb219b4fcb6",
     "triggers/触发词_超话发帖拼图.txt": "bbcbc17b9292f9965161e86619f4f3fc18456482f65c18cfcead78b321b61a7b",
     "triggers/触发词_超话签到.txt": "a76779619d1fb8591927c99dd956beb284954da05f6ebd6f60625a85d43596ba",
     "triggers/触发词_超话评论.txt": "231b7ceb84dd0f748ed4ac45a72e182a58b338f305606b4f79ffd7f1aad31f72",
-    "triggers/触发词_超话评论拼图.txt": "d83c80f98d8f4479975db81407e87c03e7d7051a812bde25fc63221c1ef673ee",
-    "config/weibo-private-config.template.json": "c0c7f45dba189e97a1fd288f76bc7175d4a623e716bdc09a4c9b89ee8562f4ec",
-    "README.md": "eea0a5793ab7c9443626615104f8e274ed98d531c54e8ef02531822e1a8d0360",
-    "docs/从零部署教程.md": "4e9a9bac22beb88be84f3333829675b386eb0f2707ed4d4184f59435e020ef72"
+    "triggers/触发词_超话评论拼图.txt": "d83c80f98d8f4479975db81407e87c03e7d7051a812bde25fc63221c1ef673ee"
   }
 }
