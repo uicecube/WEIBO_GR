@@ -23,6 +23,7 @@
   3. 一张**三列结果表**（three-column-table-v1），表头固定为 `| 微博昵称 | 发帖 | 发帖数量 |`：
      - `结果.rows[]` 每个元素一行：`微博昵称` 取 `nickname`；`发帖` 取 `post`，形如 `803 → 828`（小值在左、大值在右，与拼接图一致）；`发帖数量` 取 `diff`（两张图累计发帖数之差）。
      - 最后一行总计：`微博昵称` 列写 `总计`、`发帖` 列写 `—`、`发帖数量` 列写 RESULT_JSON 的 `total_diff`（各账号差值之和）。
+     - 【report-table-v1 · 不得漏表】脚本已在 `RESULT_JSON.table_md` 和 stdout `REPORT_TABLE_START` / `REPORT_TABLE_END` 之间输出**成型 markdown 三列表（含表头、各账号行、总计行）**；最终回复必须**原样照抄这张表**，一个字都不要省，禁止只回结论与限流两句话、禁止用一句「详见结果图」或文字描述代替表格。若 `table_md` 为空，按 `rows[]` 与 `total_diff` 自行拼出同格式表格。
 - 简洁模式**禁止**输出：执行过程、命令、日志行、本地文件路径与 nodeId、源图/识别过程解释、present_files、建议与下一步、免责声明；**禁止输出任何产物/上传内容**——不写「结果文件已上传/上传失败」、结果图目录、任何 weibo/ 路径、产物链接、压缩包文件名、拆出了几张图；**禁止输出账号统计表**（含「是否成功/成功条数/失败条数/失败原因」列）。第 3 条三列表是唯一允许出现的表格。拼接与上传照常执行（结果归档保全），但产物一律不进回复；只有「开发者模式」才展示产物、明细与链接。
 - 简洁模式**没有**额外内容：不追加「以上失败项是否需要重新完成？」之类的问句。
 
@@ -44,7 +45,7 @@
 【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（六份提示词）、`triggers/`（六份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
 - 环境前置：本任务绘图依赖 Pillow，先确认 `python -c "from PIL import Image, ImageDraw, ImageFont; print('PILLOW_OK')"`；若未安装，执行 `python -m pip install pillow -q` 后再验证。资料库访问仍为纯标准库。
 
-3) 校验（17 条必须全部命中，缺一即停）：
+3) 校验（18 条必须全部命中，缺一即停）：
   grep -q "weibo-post-diff-cloud-v5" weibo_scripts/post_diff_collage_task.py
   grep -q "chat-images-input-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "montage-grid-split-v1" weibo_scripts/post_diff_collage_task.py
@@ -58,6 +59,7 @@
   grep -q "ascending-left-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "diff-annotation-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "three-column-table-v1" weibo_scripts/post_diff_collage_task.py
+  grep -q "report-table-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "unique-upload-name-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/post_diff_collage_task.py
   grep -q "lib-find-fallback-v1" weibo_scripts/login_refresh.py
@@ -98,6 +100,7 @@
   input_images[]      本次用户发来的图片（含拆分后单张截图）本地路径（chat-images-input-v1，绝不来自资料库）
   rows[]              每个昵称一行：{nickname, left, right, post:"803 → 828", diff, sources:[两张源图文件名], output:"<日期>-超话发帖汇总.png", status, upload}
   total_diff          所有行 diff 之和，即三列表最后一行的「总计」与汇总图尾部总计
+  table_md            脚本预生成的成型 markdown 三列表（含表头/各行/总计），简洁模式第三部分必须原样照抄（report-table-v1）
   summary             {filename:"<日期>-超话发帖汇总.png", path, size:[1000,H], blocks, total_diff, upload}
   uploads[]           仅 1 条上传记录 {output, ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}
   errors[] / warnings[]  真实失败 / 非致命提醒（拆分记录也会进 warnings）
