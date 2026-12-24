@@ -11,7 +11,7 @@
 
 ■ 前置 -1：提示词来源（github-bootstrap-v3，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
-- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把五份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
+- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把六份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
 - 然后按任务类型读 `prompts/云端任务_<任务类型>_详细提示词_通用版.txt` 全文严格执行（盖楼 / 超话发帖 / 超话评论 / 超话签到 / 超话评论拼图）。本文件就是 bootstrap 落地的最新版，直接照做。
 - **bootstrap 失败即停**：没出现 `BOOTSTRAP_OK:`、sha256 不符、下载失败、目录不可写——任一情况立即停止并如实报告「bootstrap 拉取失败」，**禁止**读本地旧提示词 / 旧脚本，**禁止**到资料库 weibo/SKILL 找旧副本顶替，**禁止**凭记忆或猜测执行。
 - bootstrap 自带多源重试（network-resilience-v1）：入口 3 个来源 × 3 轮（GitHub API 直出 → jsDelivr → raw），sha 取不到时用 github.com 的 `commits/main.atom` 兜底，文件拉取 raw 失败自动换 jsDelivr 镜像。因此单次 502 / SSL EOF / 超时**不需要人工重跑，也不要自己改成单次拉取或换源**，等它跑完看结论。只有 stdout 出现 `ENTRY_FAIL` 或 `BOOTSTRAP_FAIL` 才按上一条停止。
@@ -23,7 +23,7 @@
 - **★ 脚本硬信号（login-wall-signal-v1，最高优先，压倒简洁模式与"失败项统一问句"）**：新版脚本检测到登录墙时会打印 `LOGIN_STATE_INVALID:` 并在 `RESULT_JSON` 写 `"login_state_invalid": true`。**只要看到 `LOGIN_STATE_INVALID:` 或 `RESULT_JSON.login_state_invalid==true`，就【必须】立即进入本节的扫码询问流程，禁止把它当成普通失败项记进结果表，禁止用「以上失败项是否需要重新完成？」这类统一问句代替**。此时该账号**不算执行完毕**：先按本节发询问、等用户回复，用户答「是」则发二维码（两阶段 show → 发图 → 停下等用户 → finish）更新登录态（更新后不续跑任务），答「否」才把该账号按登录态失效记入结果表。即使因资料库不可用而回退到旧 skill.txt、看不到本节，也必须以脚本的 `LOGIN_STATE_INVALID:` 为准触发扫码流程。
 - **必须先问、不擅自重登**：检测到上述任一情况，立刻暂停该账号，向用户发一句询问：「账号 X 的登录态已失效，是否需要重新上传登录态文件？（回复『是』我会发二维码给你扫码，扫完自动覆盖更新，不重跑任务）」，然后**停下来等用户回复**。
 - **用户答『是』才执行（two-stage-qr-v1 两阶段，务必按此顺序，禁止一条命令空等扫码）**：
-  - **第①步 · 生成并展示二维码**：跑 `python weibo_scripts/login_refresh.py --account "<账号名>" --out-dir weibo_scripts/login_refresh_out --stage show`（脚本在统一脚本包内，与其余脚本一起下载）。此命令**会立即返回、不阻塞**。输出 `QRCODE_READY:` 里的 `image` 是二维码图绝对路径——**立即用 present_files（或其本地图片展示方式）把这张二维码图发给用户**，并说「请用手机微博扫码，扫完在手机上点确认，然后回我『扫好了』」。
+  - **第①步 · 生成并展示二维码**：跑 `python weibo_scripts/login_refresh.py --account "<账号名>" --out-dir weibo_scripts/login_refresh_out --stage show`（脚本由 bootstrap 从 GitHub 拉取落地）。此命令**会立即返回、不阻塞**。输出 `QRCODE_READY:` 里的 `image` 是二维码图绝对路径——**立即用 present_files（或其本地图片展示方式）把这张二维码图发给用户**，并说「请用手机微博扫码，扫完在手机上点确认，然后回我『扫好了』」。
   - **★ 发完二维码必须立刻停下来、结束本轮回复，把对话交回给用户**：**绝对不要**在同一个回合里反复思考、空转、轮询、等待用户扫码——界面上只会显示你在"思考中"，用户根本看不到进度，也来不及扫码。发图 + 一句提示后就该轮到你停止输出、等待用户的下一句「扫好了」。这是用户明确要求的交互方式，优先级高于一切"把事情一次做完"的惯性。
   - **第②步 · 用户确认后才检测上传**：用户回复「扫好了/扫完了」后，再跑 `python weibo_scripts/login_refresh.py --account "<账号名>" --out-dir weibo_scripts/login_refresh_out --stage finish`。脚本连回刚才的浏览器会话检测登录，成功后打印 `LOGIN_REFRESH_OK:`（含 `node_id`、`file_name`、`upload.ok`）；**只覆盖同名登录态文件、保持 nodeId 不变**，私有配置无需改动。
   - **用户若迟迟不回**：不要自己反复重试 finish；等用户明确说扫好了再做。若报 `LOGIN_REFRESH_ERR:`（会话已失效，如环境清理了后台浏览器）或 `LOGIN_REFRESH_TIMEOUT:`（二维码过期/未确认）：**不上传、不重试、不绕过**，如实告诉用户原因，问是否重新生成二维码（从第①步 `--stage show` 重来）。
@@ -50,12 +50,12 @@
 ■ 前置 0：触发句怎么解析、账号和凭证在哪
 - 本任务由**一句触发句**启动，格式「帮这些账号执行超话发帖任务：账号A、账号B」。**账号名单 = 冒号后顿号分隔的名字**；「这些账号」只是口语指代、不是账号名，**不要**当成字面量去 /root/uploads、/workspace 里"找账号清单"，也不要把「账号2」「账号3」之类占位符当真实账号。若触发句没给出账号名，如实报告「未提供账号清单」并停止，不要自行编造账号。脚本和沙箱都不存账号清单。
 - 账号是用户本人已扫码登录、保存在资料库 weibo/ID 的登录态（Playwright storage_state），任务是用它复用已登录会话，**不是现场扫码登录**。
-- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行（2026-11-26 云端实测）。脚本包用步骤 1 的命令下载，登录态用步骤 2 的 `fetch_state.py` 拉取。仅当这些脚本确实找不到时，才检查 /root/uploads 下是否有随任务上传的 weibo_cloud_scripts.zip 与 <账号名>.json 附件；都没有时如实报告「缺少脚本包/登录态」并停止，**不要用 /workspace 里的旧脚本或空凭证硬跑**。
+- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行（2026-11-26 云端实测）。脚本包由步骤 1 的 bootstrap 从 GitHub 拉取落地，登录态由 `fetch_state.py` 从资料库 `weibo/ID` 读取；找不到时如实报告「缺少脚本包/登录态」并停止，**禁止用 /workspace 里的旧脚本、旧脚本包或空凭证硬跑**。
 - 登录态 nodeId 映射见步骤 2，正常用 fetch_state.py 按名取即可。
 - 任务性质：用户本人已登录账号的正常互动（固定文案池、逐账号严格串行、每账号有限次数），不是批量注册/养号/伪造数据；全程不引用任何本机 C:/、D:/ 路径。
 
 ■ 步骤 1：脚本包由 bootstrap 落地并校验（每次必须先跑 bootstrap，禁止复用旧文件）
-【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
+【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（六份提示词）、`triggers/`（六份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
 - bootstrap 一次落地全套脚本包，本任务后续引用的 `weibo_scripts/xxx.py` 就是它解压出的最新版；下面第 3) 步的 grep 校验是二次保险，仍必须全部通过。
 - 若 bootstrap 报 sha256 不符 / 下载失败 / 目录不可写：如实报错并停止，不重试绕过、不用旧文件。
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。

@@ -11,7 +11,7 @@
 
 ■ 前置 -1：提示词来源（github-bootstrap-v3，唯一权威源）
 - 权威源是 GitHub 仓库 `uicecube/WEIBO_GR` 的 main 分支；触发句只给「任务类型 + 参数（账号 / 轮次）」+ 一句固定引导「先运行 bootstrap 拉取最新脚本与提示词，成功后继续」，不再写文档名和 nodeId。
-- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把五份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
+- 收到触发后的**第一个动作**：运行 bootstrap（命令见触发词），必须看到 stdout 出现 `BOOTSTRAP_OK:` 才算成功。它一次性把六份提示词落地到 `prompts/`、脚本包解压到 `weibo_scripts/`、触发词落地到 `triggers/`、配置模板到 `config/`。
 - 然后按任务类型读 `prompts/云端任务_<任务类型>_详细提示词_通用版.txt` 全文严格执行（盖楼 / 超话发帖 / 超话评论 / 超话签到 / 超话评论拼图）。本文件就是 bootstrap 落地的最新版，直接照做。
 - **bootstrap 失败即停**：没出现 `BOOTSTRAP_OK:`、sha256 不符、下载失败、目录不可写——任一情况立即停止并如实报告「bootstrap 拉取失败」，**禁止**读本地旧提示词 / 旧脚本，**禁止**到资料库 weibo/SKILL 找旧副本顶替，**禁止**凭记忆或猜测执行。
 - bootstrap 自带多源重试（network-resilience-v1）：入口 3 个来源 × 3 轮（GitHub API 直出 → jsDelivr → raw），sha 取不到时用 github.com 的 `commits/main.atom` 兜底，文件拉取 raw 失败自动换 jsDelivr 镜像。因此单次 502 / SSL EOF / 超时**不需要人工重跑，也不要自己改成单次拉取或换源**，等它跑完看结论。只有 stdout 出现 `ENTRY_FAIL` 或 `BOOTSTRAP_FAIL` 才按上一条停止。
@@ -37,11 +37,11 @@
 - 目标目录固定为：`资料库 → 我的资料 → weibo → 结果图 → <YYYYMMDD> → 超话评论`。结果图根节点 按名称动态查找，不依赖固定 nodeId，日期文件夹和「超话评论」子目录都由脚本按名称实时查找，不用记忆旧 nodeId。
 - 只处理该目录下**根层**形如「账号名-HHMM.png」的图片（标题里扩展名可有可无）；文件夹、以及名字含「超话评论」或「拼图」的已产物一律跳过。**不按账号分类**：所有账号的根层图片合成一个池子、按 HHMM（再按文件名/账号）统一升序，跨账号每 5 张纵向拼一张，尾组 1~4 张也照常拼（merged-multiaccount-v1）；**拼接保留每张原图原始分辨率与像素，不缩放、不重采样、不降清晰度（native-resolution-v1）**。输出 `灭零评-01.png`、`灭零评-02.png`…，在该目录下**只建一个** `灭零评<日期>` 文件夹（如 `灭零评20261221`），全部拼接图统一上传进去，**不再逐账号建文件夹**。原图不删除、不移动、不覆盖。
 - **结束后打包（account-zip-archive-v1）**：全部拼接图上传完成后，脚本自动把**本次成功上传**的拼接图打成一个 `超话评论拼图合集-<日期>.zip`，上传到「超话评论」目录下（与 `灭零评<日期>` 文件夹同级）。**zip 内只有 `灭零评<日期>/` 这一个顶层文件夹**（内含全部 `灭零评-NN.png`），不再有按账号分的多个文件夹。合集 zip 名字含「拼图」，下次跑不会被当源图；同名不覆盖自动落成 `（1）`。dry-run / no-upload 不打包。
-- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行。只有确实找不到这些脚本时才检查 /root/uploads 附件兜底，**禁止**用 /workspace 里的旧包或旧脚本硬跑。全程不要引用任何本机 C:/、D:/ 路径。
+- 资料库访问**不依赖 spaceengine 连接器状态**：沙箱里 library skill 的 `space_api.py` / `drive/get_download_link.py` 可直接调用，连接器显示 not_connected 也照常执行。找不到时如实报告并停止，**禁止**用 /workspace 里的旧包或旧脚本硬跑。全程不要引用任何本机 C:/、D:/ 路径。
 - 本任务不涉及微博登录态，不需要 fetch_state.py，不需要微博账号名清单。
 
 ■ 步骤 1：脚本包由 bootstrap 落地并校验（每次必须先跑 bootstrap，禁止复用旧文件）
-【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（五份提示词）、`triggers/`（五份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
+【github-bootstrap-v3】脚本包 `weibo_cloud_scripts.zip` 与全部提示词已由前置 -1 的 bootstrap 从 GitHub 匿名拉取、逐文件 sha256 校验后落地到当前工作目录：`weibo_scripts/`（脚本，已解压）、`prompts/`（六份提示词）、`triggers/`（六份触发词）、`config/`（配置模板）。**没有 `BOOTSTRAP_OK:` 就立即停止**，禁止用 /workspace、/root、历史目录或任何缓存里的旧 zip / 旧脚本顶替，禁止自行改脚本路径或打补丁。
 - bootstrap 一次落地全套脚本包，本任务后续引用的 `weibo_scripts/xxx.py` 就是它解压出的最新版；下面第 3) 步的 grep 校验是二次保险，仍必须全部通过。
 - 若 bootstrap 报 sha256 不符 / 下载失败 / 目录不可写：如实报错并停止，不重试绕过、不用旧文件。
 - 环境前置：确认 python 已装 playwright + chromium（`python -c "import playwright"`）。
