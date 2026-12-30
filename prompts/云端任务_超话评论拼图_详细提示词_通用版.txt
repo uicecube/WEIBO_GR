@@ -71,21 +71,23 @@
 - 触发句没给日期 → 传 `--date today`。
 - 不要自己在沙箱里用 `date` 命令换算 UTC 日期，脚本按北京时间处理。
 
+【产物治理 · 外部输出目录（no-task-output-in-cwd-v1）】`--out-dir` 一律传绝对路径 `"$HOME/.weibo_gr_out/collage_output"`，不得使用 `collage_output` 等相对路径；拼接图、合集 zip、result.json 全部落在工作目录之外，平台就不会把它们当「定时任务产物」推送。
+
 ■ 步骤 3：先空跑核对（零副作用，必须做）
   cd weibo_scripts
-  python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output --dry-run
+  python comment_collage_task.py --date "<触发句里的日期>" --out-dir "$HOME/.weibo_gr_out/collage_output" --dry-run
 读取 RESULT_JSON：核对 `date` 是否为期望日期、`folder.path` 是否为 `weibo/结果图/<日期>/超话评论`、`merged_folder` 是否为 `灭零评<日期>`（仅作合集 zip 内顶层目录名与本地输出目录名，不在资料库单独建该文件夹）、`total_sources` 与 `accounts` 各账号源图数是否合理、`total_outputs` 是否等于 ceil(全部账号源图总数/5)（不按账号分别向上取整）、`errors` 是否为空。
 - 若目标日期文件夹或「超话评论」子目录不存在、或 `total_sources=0`，如实报告并停止，不要新建日期目录，不要继续正式跑。
 - 空跑不会下载、不会拼接、不会上传、不会打包，确认无误后再进入步骤 4。
 
 ■ 步骤 4：正式执行（只跑一条命令，不要并发）
   cd weibo_scripts
-  python comment_collage_task.py --date "<触发句里的日期>" --out-dir collage_output
+  python comment_collage_task.py --date "<触发句里的日期>" --out-dir "$HOME/.weibo_gr_out/collage_output"
 脚本会自动完成：定位目录 → 逐张取下载链接并下载 → 所有账号源图合成一个池子按时间统一排序、每 5 张纵向拼接（纯标准库实现，不需要 Pillow / Playwright / ImageMagick，也不要去安装这些依赖）→ 逐张统计拼接图的有效区块数（valid-block-count-v1，识别纯灰占位块，纯标准库解码 PNG，无需额外依赖）→ 打包成 `超话评论拼图合集-<日期>.zip`（zip 内仅 `灭零评<日期>/` 一个文件夹，内含全部 `灭零评-NN.png`）并上传到「超话评论」目录下（**不建/不传单独的 `灭零评<日期>` 文件夹，也不逐张上传拼接图**，zip-only-archive-v1）→ 写 `RESULT_JSON` 和 `RESULT_FILE`。
 - 一条命令跑完再读结果；**严禁**并行起多个进程、重复跑同一日期、或因为"看起来没传完"重跑整批。单张失败只跳过该组并写进 `errors`，不要自动补。
 - 不要自己再拼一遍图、不要自己调用上传脚本、不要删除或移动任何源图，也不要额外在资料库里新建 `灭零评<日期>` 文件夹或逐张上传拼接图。
 - **同名一律不覆盖**：「超话评论」目录下已有同名合集 zip 时，脚本自动落成 `<原名>（1）.zip`、`（2）.zip` 再传（`archive.upload.renamed=true`），以 `archive.upload.file_name` 为实际落库名。
-- 打包/上传失败时 `errors` 会写明原因；如实报告，本地拼接图与合集 zip 仍在 `collage_output/<日期>/output/灭零评<日期>/` 与 `collage_output/<日期>/archive/`，由用户决定是否补传。
+- 打包/上传失败时 `errors` 会写明原因；如实报告，本地拼接图与合集 zip 仍在 `$HOME/.weibo_gr_out/collage_output/<日期>/output/灭零评<日期>/` 与 `$HOME/.weibo_gr_out/collage_output/<日期>/archive/`，由用户决定是否补传。
 
 ■ 步骤 5：读 RESULT_JSON 并汇总
 【先判模式】没出现「开发者模式」→ 只按「前置 -2」的简洁格式返回；出现「开发者模式」→ 按下面的详细格式。
@@ -101,7 +103,7 @@
   archive             合集打包上传结果 {ok, skipped, file_name, folders, files, size, upload, error}；upload 是合集 zip 的 {ok, file_name（实际落库名，可能带（1））, renamed, node_id, url, error}；folders 恒为 1（zip 内仅 灭零评<日期>/ 一个文件夹）、files=图片数；dry-run/no-upload 下 skipped=true
   errors[] / warnings[]  真实失败 / 非致命提醒
   success             无错误且至少生成一张拼接图且合集 zip 上传成功（打包/上传失败计入 errors）
-若 stdout 的 RESULT_JSON 因中断/编码缺失，直接读 RESULT_FILE 指向的 `collage_output/<日期>/result.json`，不要手工重建结果。
+若 stdout 的 RESULT_JSON 因中断/编码缺失，直接读 RESULT_FILE 指向的 `$HOME/.weibo_gr_out/collage_output/<日期>/result.json`，不要手工重建结果。
 
 【仅开发者模式】返回表格（每个账号一行）：简洁模式不输出本段任何表格与账号明细。
   - 日期 / 目标目录
@@ -109,7 +111,7 @@
   - 源图数 / 拼接图数（尾组只有 1~4 张时明确写「尾组 N 张已正常拼接」，这是预期行为）
   - 合集 zip 上传结果（成功给资料库路径和 url；失败给 error 和本地文件名）
   - 失败原因（errors 原样列出）
-并用 present_files 展示本地生成的拼接图（`collage_output/<日期>/output/灭零评<日期>/` 下，至少展示一张，优先 `灭零评-01.png`）；**简洁模式不展示、不提文件名**。
+并用 present_files 展示本地生成的拼接图（`$HOME/.weibo_gr_out/collage_output/<日期>/output/灭零评<日期>/` 下，至少展示一张，优先 `灭零评-01.png`）；**简洁模式不展示、不提文件名**。
 
 要求：严格串行、不并发；源图一张都不删、不移动；已产物不重复拼；日期按北京时间；失败如实记录，不自动补跑。
 

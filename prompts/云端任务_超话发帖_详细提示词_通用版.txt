@@ -123,10 +123,12 @@ PY
   5) 限流导致的失败**不自动补、不自动重做**，先如实报告，由用户决定是否稍后重做。
 - 脚本自证：`post_task.py` 的 `is_rate_limited()` 与发送后 JS 检测均覆盖验证码关键词，标记 `captcha-rate-limit-v1`；该规则优先级高于其它调度规则：限流一旦发生，跳过该账号是硬约束。
 
+【产物治理 · 外部输出目录（no-task-output-in-cwd-v1）】所有脚本的 `--out-dir` / `--results-root` 一律传绝对路径 `"$HOME/.weibo_gr_out/..."`，不得使用 `<账号名>_output` 等相对路径；截图、拼图、result.json 等运行文件全部落在工作目录之外，平台就不会把它们当「定时任务产物」推送。
+
 对每个账号，按顺序逐个执行（一次一条，等它跑完再下一条）：
   cd weibo_scripts
   python post_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --topic
-  # --state-node-id 取上一步 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --post-count 5 --interval 20 --out-dir "<账号名>_output"
+  # --state-node-id 取上一步 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传） "https://weibo.com/p/100808ec5bc5fa48122bdce8f23c6351754e87" --post-count 5 --interval 20 --out-dir "$HOME/.weibo_gr_out/<账号名>_output"
 脚本会自动：打开目标超话 → 打开发帖框 → 保留默认文案并在后面追加一条搜狗随机文案 → 取消"同步到微博"勾选 → 直接发送 → 重复 5 次（5 条文案互不相同），每条间隔 20 秒。
 脚本已内置：忽略 HTTPS 证书错误（沙箱证书链不全导致的 ERR_CERT_AUTHORITY_INVALID 空白页问题已解决）、每条 goto 后等待 3 秒、每次运行自动分配空闲端口（无端口残留冲突）。无需再手动改脚本或加证书参数。
 读取输出里的 RESULT_JSON。若仍出现空白页/找不到发帖入口，先如实记录错误，不要反复重试发送。

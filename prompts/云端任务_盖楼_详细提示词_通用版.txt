@@ -156,15 +156,17 @@ PY
   5) 限流导致的失败**不自动补、不自动重做**，先如实报告，由用户决定是否稍后重做。
 - 脚本自证：`gailou_task.py` 的主评论、回复阶段检测与页面 JS 均覆盖验证码关键词，标记 `captcha-rate-limit-v1`；这条规则的优先级高于「冷静期」「轮次优先」等调度规则：限流一旦发生，跳过该账号是硬约束。
 
+【产物治理 · 外部输出目录（no-task-output-in-cwd-v1）】所有脚本的 `--out-dir` / `--results-root` 一律传绝对路径 `"$HOME/.weibo_gr_out/..."`，不得使用相对路径；截图、归档、拼图、result.json 等运行文件全部落在工作目录之外，平台就不会把它们当「定时任务产物」推送。
+
 【每条命令怎么写】
   cd weibo_scripts
   # 今日全部：不传 --round（脚本内部按一轮→二轮→三轮升序做）；--home 是本次任务的目标主页，原样照抄不要改
   # --state-node-id 取上一步 fetch_state 输出 STATE_JSON 里的 node_id（回写资料库用，必传）
-  python gailou_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --home "https://weibo.com/u/7768342218" --reply-count 10 --interval 10 --out-dir "<账号名>_<轮次标识>_output" [--round <轮次>] [--wait-before 150]
+  python gailou_task.py --account "<账号名>" --state "<STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --home "https://weibo.com/u/7768342218" --reply-count 10 --interval 10 --out-dir "$HOME/.weibo_gr_out/<账号名>_<轮次标识>_output" --results-root "$HOME/.weibo_gr_out/gailou_results" [--round <轮次>] [--wait-before 150]
 - `--round`：今日模式**不传**；指定轮次模式传 `三轮` / `第3轮` / `4` 之一。
 - `--wait-before 150`：仅「单账号 + 指定多轮」拆成多条命令时，第 2 次及以后的命令加；多账号一律不加。跨命令等待、抢锁前执行、不占锁。
 - `--inter-round-wait`：不用传，脚本默认 150 秒自动生效——「单账号 + 今日任务」一条命令内做完多轮时，相邻两轮之间自动等 2.5 分钟（命令内等待）。只有用户明确要求调整间隔时才显式传 `--inter-round-wait N`。
-- `--out-dir`：建议带轮次标识（如 `账号1_三轮_output`）避免多轮结果文件混在一起。
+- `--out-dir`：一律用绝对路径 `$HOME/.weibo_gr_out/...` 并带轮次标识（如 `$HOME/.weibo_gr_out/账号1_三轮_output`）避免多轮结果文件混在一起，也不在工作目录留产物。
 脚本会自动（本版 v10.0，用户明确要求）：
   1) 打开主页并滚动收集**今天（北京时间当天）发送**的全部微博（含「刚刚/N分钟前/N小时前/今天 HH:MM/MM-DD」各种时间形态；浏览器已强制 `Asia/Shanghai` 时区，云端 UTC 不会把"今天"判错）。**"今天"以详情页绝对发布时间为唯一权威**：主页「N小时前」是近似显示（如"19小时前"实际可能是今天凌晨 00:05），一律放行到详情页复核，**禁止**用 `now-N小时` 反推判昨天（会把当天凌晨发的微博误排除）；只有明确的「昨天/MM-DD/YYYY-MM-DD」才在主页判为昨天；
   2) 从中挑出正文**同时**含「N轮盖楼」（一~十轮任意中文数字）**和「全员参与」**的微博（两个都含才是目标，排除混入的其它盖楼微博；主页先按可见文本粗筛，进详情页再用完整正文复核，防长文截断误判）。**今日模式**：按轮次升序（一轮→二轮→三轮→四轮…）依次做全部合格目标；**指定轮次模式**（传了 `--round`）：只取该轮次最新的一条做（一个账号一次只做一条微博，防风控），匹配到多条也只做 1 条并记 warning；
@@ -191,7 +193,7 @@ RESULT_JSON 里 `targets_found` 即条数；确认无误后再去掉 `--list-onl
   skipped_count         跳过条数（非今天 / 疑似已盖楼）
   items[]               每条明细：index、href、round（一轮/二轮/三轮/四轮…）、dateText（相对时间）、detail_date（绝对发布时间）、comment_success、reply_success_count、screenshot、shot_mode、shot_crop（取景框）、shot_fallback、skipped、errors、ok
   screenshots[]         本次所有截图路径（一账号多张）
-  archive               本次成功截图的归档结果 {account, dir, files[]}；每张按 <账号>-<第N轮盖楼>-<YYYYMMDD>.png 命名、按账号分子目录存到归档根目录（默认 gailou_results）。失败截图不归档
+  archive               本次成功截图的归档结果 {account, dir, files[]}；每张按 <账号>-<第N轮盖楼>-<YYYYMMDD>.png 命名、按账号分子目录存到归档根目录（本任务一律显式传 --results-root "$HOME/.weibo_gr_out/gailou_results"；脚本未传参时的默认值为 gailou_results）。失败截图不归档
   gailou_success        所有"实际处理"的微博都 ok 才为 true
   rate_limited / rate_limited_items[]  【重要·用户要求】本次是否被微博限流；命中时逐条列出 {index, href, round, at（第几条回复）, hint（页面提示）}。日志另有 `ITEM i RATE_LIMITED:` 与 `RATE_LIMIT_DETECTED:` 行。只要 rate_limited=true，必须在汇报里醒目告知用户"被微博限流"
   warnings[]            非致命提醒（某条取景框不可用退回整视口等），不影响 gailou_success
@@ -213,9 +215,9 @@ RESULT_JSON 里 `targets_found` 即条数；确认无误后再去掉 `--list-onl
   - 截图：用 present_files 展示拼图结果（见下方拼图步骤）；失败微博的截图不参与拼图，只在表里如实说明失败
 
 【截图归档 + 分档拼图 + 上传资料库（collage-archive-v1 + gailou-upload-v1，所有账号命令跑完后执行一次）】
-脚本每条盖楼命令已自动把**成功截图**按 `<账号名>-<第N轮盖楼>-<YYYYMMDD>.png`（如 `账号1-三轮盖楼-20261127.png`）命名，按账号分类存到归档根目录（默认 `gailou_results/<账号名>/`）；**失败截图不归档、不参与拼图**。
+脚本每条盖楼命令已自动把**成功截图**按 `<账号名>-<第N轮盖楼>-<YYYYMMDD>.png`（如 `账号1-三轮盖楼-20261127.png`）命名，按账号分类存到归档根目录（`$HOME/.weibo_gr_out/gailou_results/<账号名>/`）；**失败截图不归档、不参与拼图**。
 等所有「账号 × 轮次」命令全部跑完（打印完各自的 RESULT_JSON）之后，**只执行一次**下面的汇总命令（不操作微博，只做本地拼图 + 上传资料库）：
-  cd weibo_scripts && python gailou_task.py --collage --results-root gailou_results
+  cd weibo_scripts && python gailou_task.py --collage --results-root "$HOME/.weibo_gr_out/gailou_results"
 它会扫描每个账号子目录，按成功截图张数自动选布局拼图，输出 `COLLAGE_JSON:`（每个账号的 count/layout/path/upload）：
   · 1 张：不拼图，复制成同名 `<账号名>-盖楼任务-<YYYYMMDD>.png` 后照常上传
   · 2~3 张：水平横排拼图
@@ -237,7 +239,7 @@ RESULT_JSON 里 `targets_found` 即条数；确认无误后再去掉 `--list-onl
 - 任何一条盖楼微博失败（items[].ok=false、回复不足、截图不合格、errors 非空）后，**严禁**自己补发、续回复、重跑整条命令或换脚本重试。先如实汇报失败的那条（轮次/时间/链接/失败原因），然后**停下来询问用户**：「是否需要针对这条未成功的微博重新完成该账号的盖楼任务？」并等待用户回答。
 - 用户答"不需要" → 保持现状，汇总里如实列出失败，结束。
 - 用户答"需要" → 用**失败账号**的登录态，对**那一条失败微博链接**执行**重做模式**（重新发一条全新主评论 + 完整 10 条回复 + 截图，**不查找、不依赖之前失败的那条评论**——评论增长太快难定位）：
-  cd weibo_scripts && python gailou_task.py --account "<失败账号>" --state "<该账号 STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --only-href "<失败微博链接>" --redo --reply-count 10 --interval 10 --out-dir "<账号名>_redo_output"
+  cd weibo_scripts && python gailou_task.py --account "<失败账号>" --state "<该账号 STATE_PATH>" --state-node-id "<STATE_NODE_ID>" --only-href "<失败微博链接>" --redo --reply-count 10 --interval 10 --out-dir "$HOME/.weibo_gr_out/<账号名>_redo_output" --results-root "$HOME/.weibo_gr_out/gailou_results"
   重做模式会挑一条该微博上没用过的文案发新评论保证唯一定位；截图命名 `账号名-HHMM-redo.png`；RESULT_JSON 里 `mode="redo"`。这是**真实发送**，只在用户明确确认后执行。
 - 重做后：成功 → 用 present_files 正常返回截图 `screenshots[]`；**仍失败 → 再次询问用户**是否再重做，循环直到成功或用户说停。绝不自行连续重做。
 - 重做属用户驱动的追加动作，与"每个账号只跑一次"的铁律不冲突：只有用户明确说"需要"时才对那一条单独跑一次 redo。
